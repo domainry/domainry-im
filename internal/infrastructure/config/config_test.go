@@ -9,6 +9,7 @@ func requiredEnvironment(t *testing.T) {
 	t.Setenv("DOMAINRY_IM_WORKSPACE_ID", "workspace-1")
 	t.Setenv("DOMAINRY_IM_KNOWLEDGE_ENDPOINT", "https://knowledge.example.test")
 	t.Setenv("DOMAINRY_IM_KNOWLEDGE_SERVICE_TOKEN", "service-token")
+	t.Setenv("DOMAINRY_IM_OPERATIONS_ACCESS_TOKEN", "operations-token")
 }
 
 func TestFromEnvironmentDefaultsToSQLiteForLocalDevelopment(t *testing.T) {

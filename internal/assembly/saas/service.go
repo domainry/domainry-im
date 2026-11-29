@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"time"
 
 	"github.com/domainry/domainry-foundation/httpresponse"
 	identitysdk "github.com/domainry/domainry-identity-sdk"
@@ -18,14 +19,18 @@ import (
 	"github.com/domainry/domainry-im/internal/infrastructure/config"
 	imstore "github.com/domainry/domainry-im/internal/infrastructure/persistence/database/im"
 	"github.com/domainry/domainry-im/internal/infrastructure/persistence/migrationhost"
+	immonitoring "github.com/domainry/domainry-im/internal/monitoring"
+	"github.com/domainry/domainry-im/internal/monitoringmodel"
 	httptransport "github.com/domainry/domainry-im/internal/transport/http/saas"
 	knowledgefiles "github.com/domainry/domainry-knowledge-sdk/files"
+	monitoringmodulehost "github.com/domainry/domainry-monitoring-sdk/modulehost"
 )
 
 type Service struct {
-	handler  http.Handler
-	app      *conversationservice.Service
-	identity identitysdk.Binding
+	handler            http.Handler
+	app                *conversationservice.Service
+	identity           identitysdk.Binding
+	monitoringProvider monitoringmodulehost.Provider
 }
 
 func Open(ctx context.Context, settings config.Config) (*Service, error) {
@@ -98,7 +103,17 @@ func Open(ctx context.Context, settings config.Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	api, err := httptransport.New(application, actors, settings.SSEPollInterval, settings.SSEHeartbeat)
+	monitoringRuntime := monitoringmodel.NewRuntimeState()
+	monitoringProvider, err := immonitoring.NewProvider(immonitoring.Sources{
+		Database: repository,
+		Runtime: func() monitoringmodel.RuntimeSnapshot {
+			return monitoringRuntime.Snapshot(time.Now())
+		},
+	}, "saas")
+	if err != nil {
+		return nil, err
+	}
+	api, err := httptransport.New(application, actors, settings.SSEPollInterval, settings.SSEHeartbeat, monitoringRuntime)
 	if err != nil {
 		return nil, err
 	}
@@ -120,10 +135,17 @@ func Open(ctx context.Context, settings config.Config) (*Service, error) {
 	mux.Handle("POST /im/contexts/{namespace}/{resource_type}/{resource_id}/messages", serviceAuth.Authenticate(api))
 	mux.Handle("/im/", security.Authenticate(security.RequirePasswordChanged(api)))
 	closeDatabase, closeIdentity = false, false
-	return &Service{handler: mux, app: application, identity: identityBinding}, nil
+	return &Service{handler: mux, app: application, identity: identityBinding, monitoringProvider: monitoringProvider}, nil
 }
 
 func (s *Service) Handler() http.Handler { return s.handler }
+
+func (s *Service) MonitoringProvider() monitoringmodulehost.Provider {
+	if s == nil {
+		return nil
+	}
+	return s.monitoringProvider
+}
 
 func (s *Service) Close(ctx context.Context) error {
 	if s == nil {

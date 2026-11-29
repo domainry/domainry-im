@@ -77,6 +77,8 @@ internal/adapter/identitysdk          Identity → 通用 IM Actor 适配
 internal/application/im              Action/Permission 唯一清单
 internal/domain/conversation         通用会话、消息和回执规则
 internal/infrastructure/persistence  ORM 查询、Schema 和迁移宿主
+internal/monitoring                  IM owner 的容量、依赖和 SLO Provider
+internal/monitoringmodel             有界的运行时消息/SSE 观测状态
 internal/adapter/knowledgefiles      Knowledge 通用文件能力 → IM 附件端口
 internal/infrastructure/media/local  仅供独立测试的本地附件适配器
 internal/transport/http/saas         HTTP/SSE 传输
@@ -190,6 +192,9 @@ Authorization: Bearer <domainry-access-token>
 
 | 环境变量 | 说明 |
 |---|---|
+| `DOMAINRY_IM_RUNTIME_ID` | Monitor 中的 Runtime 标识，默认 `domainry-im` |
+| `DOMAINRY_IM_SERVICE_VERSION` | 指标与 Trace 使用的服务版本，默认 `dev` |
+| `DOMAINRY_IM_OPERATIONS_ACCESS_TOKEN` | `/monitoring/v2/*` 运维接口 Bearer Token，必填 |
 | `DOMAINRY_IM_LISTEN_ADDRESS` | 监听地址，默认 `:8092` |
 | `DOMAINRY_IM_DATABASE_DRIVER` | 数据库驱动：本地默认 `sqlite`，生产使用 `postgres` |
 | `DOMAINRY_IM_DATABASE_PATH` | SQLite 文件，仅 `sqlite` 使用，默认 `./data/domainry-im.db` |
@@ -232,6 +237,22 @@ go run ./cmd/im-server
 IM 数据库只保存 `file_id` 和消息侧附件元数据，文件内容、哈希和对象存储引用由独立
 Knowledge 服务管理。生产环境在 Knowledge 配置 AWS S3 或 MinIO；IM 不接触 bucket、
 object key 或对象存储凭据。SSE 是无内存会话状态设计，不需要 Kafka 才能恢复连接。
+
+## 监控合同
+
+IM 在原有 `:8092` 监听器上同时提供 `/metrics`，以及受
+`DOMAINRY_IM_OPERATIONS_ACCESS_TOKEN` 保护的 `/monitoring/v2/descriptor` 和
+`/monitoring/v2/snapshot`，不会再启动第二个运维服务。统一 Provider 输出：
+
+- 数据库连接池当前占用与配置上限；
+- 当前 SSE 连接数。代码没有 SSE 硬上限，因此不伪造剩余容量；
+- 最近 5 分钟同步消息事务的提交量、服务端失败量和平均耗时；
+- 外部消息 Provider 额度明确标记为 `not_configured`。
+
+这里没有“发送队列”指标：消息发送就是一次同步数据库事务，代码中没有异步 worker
+或可积压的服务端队列。登录与 session 也由 Identity 负责，IM 不重复统计。消息成功率
+只纳入真正进入发送动作的成功或服务端失败，参数错误、权限拒绝、未找到和冲突不污染
+服务端投递 SLO。
 
 生产镜像构建入口：
 

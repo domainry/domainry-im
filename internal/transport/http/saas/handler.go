@@ -19,6 +19,7 @@ import (
 	"github.com/domainry/domainry-foundation/telemetry"
 	imapplication "github.com/domainry/domainry-im/internal/application/im"
 	"github.com/domainry/domainry-im/internal/domain/conversation/model"
+	"github.com/domainry/domainry-im/internal/monitoringmodel"
 )
 
 const maxRequestBytes = 1024 * 1024
@@ -55,9 +56,10 @@ type Handler struct {
 	routes      []modulehttp.Route
 	poll        time.Duration
 	heartbeat   time.Duration
+	monitoring  monitoringmodel.RuntimeObserver
 }
 
-func New(application Application, actors ActorResolver, poll, heartbeat time.Duration) (*Handler, error) {
+func New(application Application, actors ActorResolver, poll, heartbeat time.Duration, observers ...monitoringmodel.RuntimeObserver) (*Handler, error) {
 	if application == nil || actors == nil || poll < 250*time.Millisecond || poll > time.Minute || heartbeat < 5*time.Second || heartbeat > time.Minute {
 		return nil, errors.New("valid IM application, identity resolver, and SSE timing are required")
 	}
@@ -73,7 +75,11 @@ func New(application Application, actors ActorResolver, poll, heartbeat time.Dur
 		}
 		routes = append(routes, route)
 	}
-	h := &Handler{application: application, actors: actors, mux: http.NewServeMux(), routes: routes, poll: poll, heartbeat: heartbeat}
+	var observer monitoringmodel.RuntimeObserver
+	if len(observers) > 0 {
+		observer = observers[0]
+	}
+	h := &Handler{application: application, actors: actors, mux: http.NewServeMux(), routes: routes, poll: poll, heartbeat: heartbeat, monitoring: observer}
 	handlers := h.actionHandlers()
 	for _, route := range routes {
 		key := strings.TrimSpace(route.Action.Key)
@@ -177,7 +183,9 @@ func (h *Handler) sendMessage(w http.ResponseWriter, r *http.Request, actor mode
 		writeError(w, r, err)
 		return
 	}
+	startedAt := time.Now()
 	value, err := h.application.SendMessage(r.Context(), actor, r.PathValue("thread_id"), input)
+	h.recordMessageDelivery(time.Since(startedAt), err)
 	writeResult(w, r, http.StatusOK, value, err)
 }
 
@@ -187,7 +195,9 @@ func (h *Handler) sendContextMessage(w http.ResponseWriter, r *http.Request, act
 		writeError(w, r, err)
 		return
 	}
+	startedAt := time.Now()
 	value, err := h.application.SendContextMessage(r.Context(), actor, contextFromPath(r), input)
+	h.recordMessageDelivery(time.Since(startedAt), err)
 	writeResult(w, r, http.StatusOK, value, err)
 }
 
@@ -334,6 +344,10 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request, actor model.Act
 		writeError(w, r, err)
 		return
 	}
+	if h.monitoring != nil {
+		closeConnection := h.monitoring.SSEConnectionOpened()
+		defer closeConnection()
+	}
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
@@ -374,6 +388,12 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request, actor model.Act
 				last = next.Cursor
 			}
 		}
+	}
+}
+
+func (h *Handler) recordMessageDelivery(duration time.Duration, err error) {
+	if h.monitoring != nil {
+		h.monitoring.RecordMessageDelivery(duration, err)
 	}
 }
 

@@ -10,6 +10,9 @@ import (
 )
 
 type Config struct {
+	RuntimeID                   string
+	ServiceVersion              string
+	OperationsAccessToken       string
 	ListenAddress               string
 	DatabaseDriver              string
 	DatabasePath                string
@@ -69,6 +72,9 @@ func FromEnvironment() (Config, error) {
 	}
 	applicationKey := defaultValue("DOMAINRY_IM_APPLICATION_KEY", "domainry-im")
 	settings := Config{
+		RuntimeID:                   defaultValue("DOMAINRY_IM_RUNTIME_ID", applicationKey),
+		ServiceVersion:              defaultValue("DOMAINRY_IM_SERVICE_VERSION", "dev"),
+		OperationsAccessToken:       strings.TrimSpace(os.Getenv("DOMAINRY_IM_OPERATIONS_ACCESS_TOKEN")),
 		ListenAddress:               defaultValue("DOMAINRY_IM_LISTEN_ADDRESS", ":8092"),
 		DatabaseDriver:              driver,
 		DatabasePath:                defaultValue("DOMAINRY_IM_DATABASE_PATH", "./data/domainry-im.db"),
@@ -93,6 +99,9 @@ func FromEnvironment() (Config, error) {
 	}
 	if settings.IdentityEndpoint == "" || settings.IdentityIssuer == "" || settings.IdentityWorkspaceID == "" {
 		return Config{}, errors.New("Domainry Identity endpoint, issuer, and workspace ID are required")
+	}
+	if settings.RuntimeID == "" || settings.ServiceVersion == "" || settings.OperationsAccessToken == "" {
+		return Config{}, errors.New("Domainry IM Runtime ID, service version, and operations access token are required")
 	}
 	if settings.KnowledgeEndpoint == "" || settings.KnowledgeRuntimeID == "" || settings.KnowledgeServiceAccessToken == "" {
 		return Config{}, errors.New("Domainry Knowledge endpoint, Runtime ID, and service token are required")
