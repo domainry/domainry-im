@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/domainry/domainry-foundation/telemetry"
 	imapplication "github.com/domainry/domainry-im/internal/application/im"
 	"github.com/domainry/domainry-im/internal/domain/conversation/model"
 	conversationservice "github.com/domainry/domainry-im/internal/domain/conversation/service"
@@ -25,6 +26,29 @@ import (
 	ormsqlite "github.com/domainry/domainry-orm/sqlite"
 	_ "modernc.org/sqlite"
 )
+
+func TestHandlerRecordsMatchedRouteForOuterProcessTelemetry(t *testing.T) {
+	application := openApplication(t)
+	handler, err := New(application, &actorResolverStub{actor: model.Actor{WorkspaceID: "workspace-a", SubjectID: "user-a"}}, time.Second, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var observed telemetry.HTTPServerObservation
+	processHandler := telemetry.HTTPServerMiddleware(telemetry.HTTPServerConfig{
+		ListenerGroup: "public",
+		Observe: func(value telemetry.HTTPServerObservation) {
+			observed = value
+		},
+	}, handler)
+	response := httptest.NewRecorder()
+	processHandler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/im/threads?limit=10", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("threads status=%d body=%s", response.Code, response.Body.String())
+	}
+	if observed.Route != "/im/threads" {
+		t.Fatalf("observed route=%q", observed.Route)
+	}
+}
 
 func TestRoutesUseExactActionsAndSupportDurableSSECursor(t *testing.T) {
 	application := openApplication(t)

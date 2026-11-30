@@ -88,14 +88,15 @@ func New(application Application, actors ActorResolver, poll, heartbeat time.Dur
 			return nil, fmt.Errorf("IM Action %q has no HTTP handler", key)
 		}
 		exactKey := key
-		h.mux.HandleFunc(route.Pattern(), func(w http.ResponseWriter, r *http.Request) {
+		pattern := route.Pattern()
+		h.mux.Handle(pattern, telemetry.HTTPRoute(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			actor, err := h.actors.Resolve(r.Context(), exactKey)
 			if err != nil {
 				writeError(w, r, err)
 				return
 			}
 			handler(w, r, actor)
-		})
+		})))
 		delete(handlers, key)
 	}
 	if len(handlers) != 0 {
