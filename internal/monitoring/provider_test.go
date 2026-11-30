@@ -33,7 +33,7 @@ func (stub traceDatabaseStub) IMTraceDetail(context.Context, monitoringcontract.
 func TestProviderExposesIMRuntimeFactsWithoutInventingAQueueOrQuota(t *testing.T) {
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	provider, err := NewProvider(Sources{
-		Database: databaseStub{snapshot: monitoringmodel.DatabaseSnapshot{InUse: 9, MaxOpenConnections: 10}},
+		Database: databaseStub{snapshot: monitoringmodel.DatabaseSnapshot{InUse: 9, MaxOpenConnections: 10, WaitCount: 2, WaitDuration: 250 * time.Millisecond}},
 		Runtime: func() monitoringmodel.RuntimeSnapshot {
 			return monitoringmodel.RuntimeSnapshot{SSEConnections: 4, Delivery: monitoringmodel.DeliverySnapshot{Total: 10, Failures: 1, LatencyTotal: time.Second}}
 		},
@@ -56,7 +56,7 @@ func TestProviderExposesIMRuntimeFactsWithoutInventingAQueueOrQuota(t *testing.T
 		t.Fatalf("IM invented a server-side delivery queue: %#v", observation.Queues)
 	}
 	database := capacityByKey(observation, capacityDatabasePool)
-	if database == nil || database.Current == nil || *database.Current != 9 || database.ConfiguredLimit == nil || *database.ConfiguredLimit != 10 || database.State != monitoringcontract.CapacityStateCritical {
+	if database == nil || database.Current == nil || *database.Current != 9 || database.ConfiguredLimit == nil || *database.ConfiguredLimit != 10 || database.WaitCountTotal == nil || *database.WaitCountTotal != 2 || database.WaitDurationTotal == nil || *database.WaitDurationTotal != .25 || database.State != monitoringcontract.CapacityStateCritical {
 		t.Fatalf("database pool capacity is incomplete: %#v", database)
 	}
 	sse := capacityByKey(observation, capacitySSEConnections)

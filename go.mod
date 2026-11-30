@@ -8,7 +8,7 @@ require (
 	github.com/domainry/domainry-foundation v0.2.35
 	github.com/domainry/domainry-identity-sdk v0.1.46
 	github.com/domainry/domainry-knowledge-sdk v0.1.47
-	github.com/domainry/domainry-monitoring-sdk v0.2.3
+	github.com/domainry/domainry-monitoring-sdk v0.2.5
 	github.com/domainry/domainry-orm v0.1.35
 	github.com/jackc/pgx/v5 v5.10.0
 	go.opentelemetry.io/otel v1.45.0

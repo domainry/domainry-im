@@ -113,7 +113,9 @@ func databaseCapacity(snapshot monitoringmodel.DatabaseSnapshot, observedAt time
 	return monitoringcontract.CapacityObservation{
 		Key: capacityDatabasePool, Owner: ownerIM, ResourceKind: "database_connections",
 		Meta:    monitoringcontract.AvailableMeta(observedAt, "im_database_pool", "connections", 0),
-		Current: monitoringcontract.Number(float64(snapshot.InUse)), ConfiguredLimit: monitoringcontract.Number(float64(snapshot.MaxOpenConnections)), State: state, ThresholdProfile: "im.database_pool",
+		Current: monitoringcontract.Number(float64(snapshot.InUse)), ConfiguredLimit: monitoringcontract.Number(float64(snapshot.MaxOpenConnections)),
+		WaitCountTotal: monitoringcontract.Number(float64(snapshot.WaitCount)), WaitDurationTotal: monitoringcontract.Number(snapshot.WaitDuration.Seconds()),
+		State: state, ThresholdProfile: "im.database_pool",
 	}
 }
 
