@@ -1,6 +1,11 @@
 package monitoring
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +19,15 @@ type databaseStub struct {
 
 func (stub databaseStub) IMMonitoringSnapshot() monitoringmodel.DatabaseSnapshot {
 	return stub.snapshot
+}
+
+type traceDatabaseStub struct {
+	databaseStub
+	detail monitoringcontract.TraceDetail
+}
+
+func (stub traceDatabaseStub) IMTraceDetail(context.Context, monitoringcontract.TraceDetailRequest, monitoringcontract.TraceDetailPrincipal) (monitoringcontract.TraceDetail, error) {
+	return stub.detail, nil
 }
 
 func TestProviderExposesIMRuntimeFactsWithoutInventingAQueueOrQuota(t *testing.T) {
@@ -78,6 +92,42 @@ func TestProviderRejectsMissingSourcesAndUnknownDatabaseLimit(t *testing.T) {
 	database := capacityByKey(observation, capacityDatabasePool)
 	if database == nil || database.Meta.Availability != monitoringcontract.AvailabilityUnknown || database.Current != nil || database.ConfiguredLimit != nil {
 		t.Fatalf("unknown database limit was exposed as numeric capacity: %#v", database)
+	}
+}
+
+func TestProviderRoutesOwnerTraceDetailThroughDatabaseSource(t *testing.T) {
+	payload := json.RawMessage(`{"status":"committed"}`)
+	digest := sha256.Sum256(payload)
+	request := monitoringcontract.TraceDetailRequest{
+		ContractVersion: monitoringcontract.TraceDetailContractVersion, Owner: ownerIM,
+		OwnerExecutionID: "immsg_0123456789abcdef0123456789abcdef", ContentReference: "im_message:" + strings.Repeat("a", 64),
+		SpanKind: monitoringmodel.IMMessageSpanKind, OperationKey: monitoringmodel.IMMessageAppendOperation,
+	}
+	detail := monitoringcontract.TraceDetail{
+		ContractVersion: monitoringcontract.TraceDetailContractVersion, Owner: request.Owner,
+		OwnerExecutionID: request.OwnerExecutionID, ContentReference: request.ContentReference, SpanKind: request.SpanKind,
+		Title: "IM message persistence", Redacted: true, RetrievedAt: time.Now().UTC(),
+		Sections: []monitoringcontract.TraceDetailSection{{
+			Key: "durable_state", Label: "Durable state", MediaType: monitoringcontract.TraceDetailMediaTypeJSON,
+			Content: payload, PayloadSHA256: hex.EncodeToString(digest[:]), OriginalBytes: int64(len(payload)),
+		}},
+	}
+	provider, err := NewProvider(Sources{Database: traceDatabaseStub{detail: detail}, Runtime: func() monitoringmodel.RuntimeSnapshot { return monitoringmodel.RuntimeSnapshot{} }}, "saas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal := monitoringcontract.TraceDetailPrincipal{WorkspaceID: "workspace-a", SubjectID: "operator-a", RequestID: strings.Repeat("1", 32)}
+	resolved, err := provider.ResolveTraceDetail(t.Context(), request, principal)
+	if err != nil || resolved.Title != detail.Title {
+		t.Fatalf("resolved=%+v err=%v", resolved, err)
+	}
+
+	withoutResolver, err := NewProvider(Sources{Database: databaseStub{}, Runtime: func() monitoringmodel.RuntimeSnapshot { return monitoringmodel.RuntimeSnapshot{} }}, "saas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := withoutResolver.ResolveTraceDetail(t.Context(), request, principal); monitoringcontract.TraceDetailErrorCodeOf(err) != monitoringcontract.TraceDetailErrorUnavailable {
+		t.Fatalf("missing trace source err=%v", err)
 	}
 }
 

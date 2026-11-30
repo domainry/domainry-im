@@ -17,6 +17,8 @@ github.com/domainry/domainry-knowledge-sdk v0.1.47 h1:/3WSU+gqfBnAoRTdte0QrZ8v8Q
 github.com/domainry/domainry-knowledge-sdk v0.1.47/go.mod h1:ksM6gjVWfmqnsvMlNt7qBrYgA18gj+idPEbUpzbelC0=
 github.com/domainry/domainry-monitoring-sdk v0.2.2 h1:sR9pxCPzxvg5LF1uahOqJ9L7AvUqBvgIcvYBndpnqZE=
 github.com/domainry/domainry-monitoring-sdk v0.2.2/go.mod h1:3QUGVvzySu2DJ5Gs0/l5WvBCx6wZ9dBcEOJu1OeP0jk=
+github.com/domainry/domainry-monitoring-sdk v0.2.3 h1:aco6XGQm4K7LLCDBcL8IcTp+7k6KPkwotEtkRNgcR1U=
+github.com/domainry/domainry-monitoring-sdk v0.2.3/go.mod h1:3QUGVvzySu2DJ5Gs0/l5WvBCx6wZ9dBcEOJu1OeP0jk=
 github.com/domainry/domainry-orm v0.1.35 h1:hOsSN2JNnk3DhWSPoqub4tuevP7eO6NbLaB0g3+8RTk=
 github.com/domainry/domainry-orm v0.1.35/go.mod h1:gB/ooN737tsBYHbeHqCpngEprvdvZKp0Zygtzv+IPJY=
 github.com/domainry/domainry-report-sdk v0.1.31 h1:EQ4VYsuczPGWW9eRqTB5GQg0gh1DEzQWU2n2t9HyRto=

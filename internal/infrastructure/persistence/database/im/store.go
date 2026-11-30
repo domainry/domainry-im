@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/domainry/domainry-im/internal/domain/conversation/model"
+	"github.com/domainry/domainry-im/internal/monitoringmodel"
 	ormdriver "github.com/domainry/domainry-orm/driver"
 	"github.com/domainry/domainry-orm/query"
 	"github.com/domainry/domainry-orm/sqlhost"
@@ -125,6 +126,7 @@ func (s *Store) ListThreads(ctx context.Context, actor model.Actor, position *mo
 }
 
 func (s *Store) AppendMessage(ctx context.Context, actor model.Actor, threadID string, message model.Message) (model.Message, bool, error) {
+	ctx, span := monitoringmodel.StartIMMessageSpan(ctx)
 	var out model.Message
 	created := false
 	err := s.write(ctx, func(tx sqlhost.DBTX) error {
@@ -135,10 +137,19 @@ func (s *Store) AppendMessage(ctx context.Context, actor model.Actor, threadID s
 		out, created, err = s.appendMessage(ctx, tx, actor, threadID, message)
 		return err
 	})
+	if err == nil {
+		monitoringmodel.BindIMMessageSpan(span, out.ID)
+	}
+	outcome := "committed"
+	if !created && err == nil {
+		outcome = "replayed"
+	}
+	monitoringmodel.FinishIMMessageSpan(span, outcome, err)
 	return out, created, err
 }
 
 func (s *Store) AppendContextMessage(ctx context.Context, actor model.Actor, thread model.Thread, message model.Message) (model.Message, bool, error) {
+	ctx, span := monitoringmodel.StartIMMessageSpan(ctx)
 	var out model.Message
 	created := false
 	err := s.write(ctx, func(tx sqlhost.DBTX) error {
@@ -167,6 +178,14 @@ func (s *Store) AppendContextMessage(ctx context.Context, actor model.Actor, thr
 		out, created, err = s.appendMessage(ctx, tx, actor, thread.ID, message)
 		return err
 	})
+	if err == nil {
+		monitoringmodel.BindIMMessageSpan(span, out.ID)
+	}
+	outcome := "committed"
+	if !created && err == nil {
+		outcome = "replayed"
+	}
+	monitoringmodel.FinishIMMessageSpan(span, outcome, err)
 	return out, created, err
 }
 
