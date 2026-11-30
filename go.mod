@@ -5,7 +5,7 @@ go 1.26.0
 toolchain go1.26.5
 
 require (
-	github.com/domainry/domainry-foundation v0.2.35
+	github.com/domainry/domainry-foundation v0.2.37
 	github.com/domainry/domainry-identity-sdk v0.1.46
 	github.com/domainry/domainry-knowledge-sdk v0.1.47
 	github.com/domainry/domainry-monitoring-sdk v0.2.5
