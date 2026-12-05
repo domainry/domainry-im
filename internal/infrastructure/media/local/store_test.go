@@ -10,13 +10,13 @@ import (
 	"github.com/domainry/domainry-im/internal/domain/conversation/model"
 )
 
-func TestStoreValidatesContentWorkspaceAndTraversal(t *testing.T) {
+func TestStoreValidatesContentTenantAndTraversal(t *testing.T) {
 	store, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	content := []byte{0xff, 0xd8, 0xff, 0xdb, 0x00, 0x43, 0x00, 0x01}
-	actor := model.Actor{WorkspaceID: "workspace-a", SubjectID: "user-a"}
+	actor := model.Actor{TenantID: "tenant-a", SubjectID: "user-a"}
 	attachment, err := store.Save(context.Background(), actor, "photo.exe", "application/octet-stream", bytes.NewReader(content), 1024)
 	if err != nil {
 		t.Fatal(err)
@@ -24,8 +24,8 @@ func TestStoreValidatesContentWorkspaceAndTraversal(t *testing.T) {
 	if err := store.Validate(context.Background(), actor, attachment); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Validate(context.Background(), model.Actor{WorkspaceID: "workspace-b", SubjectID: "user-b"}, attachment); err == nil {
-		t.Fatal("cross-workspace attachment was accepted")
+	if err := store.Validate(context.Background(), model.Actor{TenantID: "tenant-b", SubjectID: "user-b"}, attachment); err == nil {
+		t.Fatal("cross-tenant attachment was accepted")
 	}
 	file, err := store.Open(context.Background(), actor, attachment.FileID)
 	if err != nil {

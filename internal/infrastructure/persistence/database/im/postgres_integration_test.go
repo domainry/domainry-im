@@ -68,8 +68,8 @@ func TestPostgresTwoAccountConversation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	alice := model.Actor{WorkspaceID: "workspace-postgres", SubjectID: "alice", DisplayName: "Alice"}
-	bob := model.Actor{WorkspaceID: "workspace-postgres", SubjectID: "bob", DisplayName: "Bob"}
+	alice := model.Actor{TenantID: "tenant-postgres", SubjectID: "alice", DisplayName: "Alice"}
+	bob := model.Actor{TenantID: "tenant-postgres", SubjectID: "bob", DisplayName: "Bob"}
 	now := time.Now().UTC()
 	thread, err := store.CreateThread(t.Context(), alice, model.Thread{
 		ID:        "thread-postgres",

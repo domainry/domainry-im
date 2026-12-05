@@ -12,7 +12,7 @@ import (
 )
 
 func (s *Store) ListQuickReplies(ctx context.Context, actor model.Actor, tag string) ([]model.QuickReply, error) {
-	statement, args, err := query.NewSelectBuilder(s.dialect, quickRepliesTable).Columns("payload_json").Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("enabled", true))).OrderBy(query.Ascending("sort_order"), query.Ascending("reply_key")).Limit(200).Build()
+	statement, args, err := query.NewSelectBuilder(s.dialect, quickRepliesTable).Columns("payload_json").Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("enabled", true))).OrderBy(query.Ascending("sort_order"), query.Ascending("reply_key")).Limit(200).Build()
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func (s *Store) ListQuickReplies(ctx context.Context, actor model.Actor, tag str
 }
 
 func (s *Store) GetQuickReply(ctx context.Context, actor model.Actor, key string) (model.QuickReply, error) {
-	statement, args, err := query.NewSelectBuilder(s.dialect, quickRepliesTable).Columns("payload_json").Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("reply_key", key), query.Equal("enabled", true))).Build()
+	statement, args, err := query.NewSelectBuilder(s.dialect, quickRepliesTable).Columns("payload_json").Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("reply_key", key), query.Equal("enabled", true))).Build()
 	if err != nil {
 		return model.QuickReply{}, err
 	}
@@ -63,7 +63,7 @@ func (s *Store) PutQuickReply(ctx context.Context, actor model.Actor, value mode
 	}
 	out := value
 	err = s.write(ctx, func(tx sqlhost.DBTX) error {
-		lookup, lookupArgs, lookupErr := query.NewSelectBuilder(s.dialect, quickRepliesTable).Columns("payload_json").Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("reply_key", value.Key))).Build()
+		lookup, lookupArgs, lookupErr := query.NewSelectBuilder(s.dialect, quickRepliesTable).Columns("payload_json").Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("reply_key", value.Key))).Build()
 		if lookupErr != nil {
 			return lookupErr
 		}
@@ -82,9 +82,9 @@ func (s *Store) PutQuickReply(ctx context.Context, actor model.Actor, value mode
 			return lookupErr
 		}
 		statement, args, buildErr := query.NewInsertBuilder(s.dialect, quickRepliesTable).
-			Columns("workspace_id", "reply_key", "enabled", "sort_order", "updated_at_ms", "payload_json").
-			Values(actor.WorkspaceID, value.Key, value.Enabled, value.SortOrder, millis(value.UpdatedAt), payload).
-			OnConflictDoUpdate([]string{"workspace_id", "reply_key"},
+			Columns("tenant_id", "reply_key", "enabled", "sort_order", "updated_at_ms", "payload_json").
+			Values(actor.TenantID, value.Key, value.Enabled, value.SortOrder, millis(value.UpdatedAt), payload).
+			OnConflictDoUpdate([]string{"tenant_id", "reply_key"},
 				query.AssignExpression("enabled", query.InsertedValue("enabled")),
 				query.AssignExpression("sort_order", query.InsertedValue("sort_order")),
 				query.AssignExpression("updated_at_ms", query.InsertedValue("updated_at_ms")),

@@ -39,7 +39,7 @@ func (s *Store) Ready(ctx context.Context) error { return s.database.PingContext
 func (s *Store) CreateThread(ctx context.Context, actor model.Actor, thread model.Thread) (model.Thread, error) {
 	var out model.Thread
 	err := s.write(ctx, func(tx sqlhost.DBTX) error {
-		found, err := s.threadExists(ctx, tx, actor.WorkspaceID, thread.ID)
+		found, err := s.threadExists(ctx, tx, actor.TenantID, thread.ID)
 		if err != nil {
 			return err
 		}
@@ -56,12 +56,12 @@ func (s *Store) CreateThread(ctx context.Context, actor model.Actor, thread mode
 			if thread.Context != nil {
 				contextNamespace, contextResourceType, contextResourceID = thread.Context.Namespace, thread.Context.ResourceType, thread.Context.ResourceID
 			}
-			statement, args, err := query.NewInsertBuilder(s.dialect, threadsTable).Columns("thread_id", "workspace_id", "kind", "client_thread_id", "context_namespace", "context_resource_type", "context_resource_id", "title", "created_by", "last_message_seq", "receipt_revision", "created_at_ms", "updated_at_ms", "payload_json").Values(thread.ID, actor.WorkspaceID, string(thread.Kind), thread.ClientThreadID, contextNamespace, contextResourceType, contextResourceID, thread.Title, actor.SubjectID, int64(0), int64(0), millis(thread.CreatedAt), millis(thread.UpdatedAt), payload).Build()
+			statement, args, err := query.NewInsertBuilder(s.dialect, threadsTable).Columns("thread_id", "tenant_id", "kind", "client_thread_id", "context_namespace", "context_resource_type", "context_resource_id", "title", "created_by", "last_message_seq", "receipt_revision", "created_at_ms", "updated_at_ms", "payload_json").Values(thread.ID, actor.TenantID, string(thread.Kind), thread.ClientThreadID, contextNamespace, contextResourceType, contextResourceID, thread.Title, actor.SubjectID, int64(0), int64(0), millis(thread.CreatedAt), millis(thread.UpdatedAt), payload).Build()
 			if err := exec(ctx, tx, statement, args, err); err != nil {
 				return err
 			}
 			for _, subjectID := range thread.MemberIDs {
-				builder := query.NewInsertBuilder(s.dialect, membersTable).Columns("workspace_id", "thread_id", "subject_id", "joined_at_ms", "last_read_seq", "read_at_ms").Values(actor.WorkspaceID, thread.ID, subjectID, millis(thread.CreatedAt), int64(0), int64(0)).OnConflictDoNothing("thread_id", "subject_id")
+				builder := query.NewInsertBuilder(s.dialect, membersTable).Columns("tenant_id", "thread_id", "subject_id", "joined_at_ms", "last_read_seq", "read_at_ms").Values(actor.TenantID, thread.ID, subjectID, millis(thread.CreatedAt), int64(0), int64(0)).OnConflictDoNothing("thread_id", "subject_id")
 				statement, args, err := builder.Build()
 				if err := exec(ctx, tx, statement, args, err); err != nil {
 					return err
@@ -76,8 +76,8 @@ func (s *Store) CreateThread(ctx context.Context, actor model.Actor, thread mode
 
 func (s *Store) ListThreads(ctx context.Context, actor model.Actor, position *model.ThreadPosition, limit int) ([]model.Thread, error) {
 	filters := []query.Predicate{
-		query.EqualValue(query.QualifiedColumn("t", "workspace_id"), actor.WorkspaceID),
-		query.EqualValue(query.QualifiedColumn("m", "workspace_id"), actor.WorkspaceID),
+		query.EqualValue(query.QualifiedColumn("t", "tenant_id"), actor.TenantID),
+		query.EqualValue(query.QualifiedColumn("m", "tenant_id"), actor.TenantID),
 		query.EqualValue(query.QualifiedColumn("m", "subject_id"), actor.SubjectID),
 	}
 	if position != nil {
@@ -116,7 +116,7 @@ func (s *Store) ListThreads(ctx context.Context, actor model.Actor, position *mo
 		value.LastMessageSeq, value.LastReadSeq = lastMessageSeq, lastReadSeq
 		value.CreatedAt, value.UpdatedAt = fromMillis(createdAt), fromMillis(updatedAt)
 		value.UnreadCount = max(0, value.LastMessageSeq-value.LastReadSeq)
-		value.MemberIDs, err = s.listMembers(ctx, s.database, actor.WorkspaceID, value.ID)
+		value.MemberIDs, err = s.listMembers(ctx, s.database, actor.TenantID, value.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -153,7 +153,7 @@ func (s *Store) AppendContextMessage(ctx context.Context, actor model.Actor, thr
 	var out model.Message
 	created := false
 	err := s.write(ctx, func(tx sqlhost.DBTX) error {
-		found, err := s.threadExists(ctx, tx, actor.WorkspaceID, thread.ID)
+		found, err := s.threadExists(ctx, tx, actor.TenantID, thread.ID)
 		if err != nil {
 			return err
 		}
@@ -162,12 +162,12 @@ func (s *Store) AppendContextMessage(ctx context.Context, actor model.Actor, thr
 			if err != nil {
 				return err
 			}
-			statement, args, err := query.NewInsertBuilder(s.dialect, threadsTable).Columns("thread_id", "workspace_id", "kind", "client_thread_id", "context_namespace", "context_resource_type", "context_resource_id", "title", "created_by", "last_message_seq", "receipt_revision", "created_at_ms", "updated_at_ms", "payload_json").Values(thread.ID, actor.WorkspaceID, string(thread.Kind), "", thread.Context.Namespace, thread.Context.ResourceType, thread.Context.ResourceID, thread.Title, actor.SubjectID, int64(0), int64(0), millis(thread.CreatedAt), millis(thread.UpdatedAt), payload).Build()
+			statement, args, err := query.NewInsertBuilder(s.dialect, threadsTable).Columns("thread_id", "tenant_id", "kind", "client_thread_id", "context_namespace", "context_resource_type", "context_resource_id", "title", "created_by", "last_message_seq", "receipt_revision", "created_at_ms", "updated_at_ms", "payload_json").Values(thread.ID, actor.TenantID, string(thread.Kind), "", thread.Context.Namespace, thread.Context.ResourceType, thread.Context.ResourceID, thread.Title, actor.SubjectID, int64(0), int64(0), millis(thread.CreatedAt), millis(thread.UpdatedAt), payload).Build()
 			if err := exec(ctx, tx, statement, args, err); err != nil {
 				return err
 			}
 		} else {
-			existing, err := s.loadThreadRecord(ctx, tx, actor.WorkspaceID, thread.ID)
+			existing, err := s.loadThreadRecord(ctx, tx, actor.TenantID, thread.ID)
 			if err != nil {
 				return err
 			}
@@ -192,14 +192,14 @@ func (s *Store) AppendContextMessage(ctx context.Context, actor model.Actor, thr
 func (s *Store) appendMessage(ctx context.Context, tx sqlhost.DBTX, actor model.Actor, threadID string, message model.Message) (model.Message, bool, error) {
 	var out model.Message
 	created := false
-	statement, args, err := query.NewSelectBuilder(s.dialect, messagesTable).Columns("message_id").Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("thread_id", threadID), query.Equal("sender_subject_id", actor.SubjectID), query.Equal("client_message_id", message.ClientMessageID))).Build()
+	statement, args, err := query.NewSelectBuilder(s.dialect, messagesTable).Columns("message_id").Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("thread_id", threadID), query.Equal("sender_subject_id", actor.SubjectID), query.Equal("client_message_id", message.ClientMessageID))).Build()
 	if err != nil {
 		return out, false, err
 	}
 	var existingID string
 	err = tx.QueryRowContext(ctx, statement, args...).Scan(&existingID)
 	if err == nil {
-		out, err = s.loadMessage(ctx, tx, actor.WorkspaceID, existingID)
+		out, err = s.loadMessage(ctx, tx, actor.TenantID, existingID)
 		if err == nil && !sameClientMessage(out, message) {
 			return out, false, model.ErrConflict
 		}
@@ -208,11 +208,11 @@ func (s *Store) appendMessage(ctx context.Context, tx sqlhost.DBTX, actor model.
 	if !errors.Is(err, sql.ErrNoRows) {
 		return out, false, err
 	}
-	update, updateArgs, err := query.NewUpdateBuilder(s.dialect, threadsTable).SetExpression("last_message_seq", query.Add(query.Column("last_message_seq"), query.Value(int64(1)))).Set("updated_at_ms", millis(message.CreatedAt)).Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("thread_id", threadID))).Build()
+	update, updateArgs, err := query.NewUpdateBuilder(s.dialect, threadsTable).SetExpression("last_message_seq", query.Add(query.Column("last_message_seq"), query.Value(int64(1)))).Set("updated_at_ms", millis(message.CreatedAt)).Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("thread_id", threadID))).Build()
 	if err := exec(ctx, tx, update, updateArgs, err); err != nil {
 		return out, false, err
 	}
-	selectSequence, sequenceArgs, err := query.NewSelectBuilder(s.dialect, threadsTable).Columns("last_message_seq").Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("thread_id", threadID))).Build()
+	selectSequence, sequenceArgs, err := query.NewSelectBuilder(s.dialect, threadsTable).Columns("last_message_seq").Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("thread_id", threadID))).Build()
 	if err != nil {
 		return out, false, err
 	}
@@ -227,12 +227,12 @@ func (s *Store) appendMessage(ctx context.Context, tx sqlhost.DBTX, actor model.
 	if err != nil {
 		return out, false, err
 	}
-	insert, insertArgs, err := query.NewInsertBuilder(s.dialect, messagesTable).Columns("message_id", "workspace_id", "thread_id", "sequence", "client_message_id", "sender_subject_id", "content_type", "body_text", "created_at_ms", "payload_json").Values(message.ID, actor.WorkspaceID, threadID, message.Sequence, message.ClientMessageID, actor.SubjectID, message.ContentType, message.Text, millis(message.CreatedAt), messagePayload).Build()
+	insert, insertArgs, err := query.NewInsertBuilder(s.dialect, messagesTable).Columns("message_id", "tenant_id", "thread_id", "sequence", "client_message_id", "sender_subject_id", "content_type", "body_text", "created_at_ms", "payload_json").Values(message.ID, actor.TenantID, threadID, message.Sequence, message.ClientMessageID, actor.SubjectID, message.ContentType, message.Text, millis(message.CreatedAt), messagePayload).Build()
 	if err := exec(ctx, tx, insert, insertArgs, err); err != nil {
 		return out, false, err
 	}
 	for _, tag := range message.Tags {
-		insert, insertArgs, err = query.NewInsertBuilder(s.dialect, messageTagsTable).Columns("message_id", "workspace_id", "tag", "created_at_ms").Values(message.ID, actor.WorkspaceID, tag, millis(message.CreatedAt)).Build()
+		insert, insertArgs, err = query.NewInsertBuilder(s.dialect, messageTagsTable).Columns("message_id", "tenant_id", "tag", "created_at_ms").Values(message.ID, actor.TenantID, tag, millis(message.CreatedAt)).Build()
 		if err := exec(ctx, tx, insert, insertArgs, err); err != nil {
 			return out, false, err
 		}
@@ -242,7 +242,7 @@ func (s *Store) appendMessage(ctx context.Context, tx sqlhost.DBTX, actor model.
 		if err != nil {
 			return out, false, err
 		}
-		insert, insertArgs, err = query.NewInsertBuilder(s.dialect, attachmentsTable).Columns("attachment_id", "workspace_id", "message_id", "file_id", "payload_json").Values(attachment.ID, actor.WorkspaceID, message.ID, attachment.FileID, attachmentPayload).Build()
+		insert, insertArgs, err = query.NewInsertBuilder(s.dialect, attachmentsTable).Columns("attachment_id", "tenant_id", "message_id", "file_id", "payload_json").Values(attachment.ID, actor.TenantID, message.ID, attachment.FileID, attachmentPayload).Build()
 		if err := exec(ctx, tx, insert, insertArgs, err); err != nil {
 			return out, false, err
 		}
@@ -255,11 +255,11 @@ func (s *Store) ListMessages(ctx context.Context, actor model.Actor, threadID st
 	if err := s.requireMembership(ctx, s.database, actor, threadID); err != nil {
 		return model.MessagePage{}, err
 	}
-	return s.listMessages(ctx, s.database, actor.WorkspaceID, threadID, afterSequence, limit)
+	return s.listMessages(ctx, s.database, actor.TenantID, threadID, afterSequence, limit)
 }
 
-func (s *Store) listMessages(ctx context.Context, db sqlhost.DBTX, workspaceID, threadID string, afterSequence int64, limit int) (model.MessagePage, error) {
-	statement, args, err := query.NewSelectBuilder(s.dialect, messagesTable).Columns("payload_json").Where(query.And(query.Equal("workspace_id", workspaceID), query.Equal("thread_id", threadID), query.GreaterThan("sequence", afterSequence))).OrderBy(query.Ascending("sequence")).Limit(limit + 1).Build()
+func (s *Store) listMessages(ctx context.Context, db sqlhost.DBTX, tenantID, threadID string, afterSequence int64, limit int) (model.MessagePage, error) {
+	statement, args, err := query.NewSelectBuilder(s.dialect, messagesTable).Columns("payload_json").Where(query.And(query.Equal("tenant_id", tenantID), query.Equal("thread_id", threadID), query.GreaterThan("sequence", afterSequence))).OrderBy(query.Ascending("sequence")).Limit(limit + 1).Build()
 	if err != nil {
 		return model.MessagePage{}, err
 	}
@@ -284,7 +284,7 @@ func (s *Store) listMessages(ctx context.Context, db sqlhost.DBTX, workspaceID, 
 
 func (s *Store) SearchMessages(ctx context.Context, actor model.Actor, request model.SearchMessagesRequest) ([]model.Message, error) {
 	filters := []query.Predicate{
-		query.EqualValue(query.QualifiedColumn("m", "workspace_id"), actor.WorkspaceID), query.EqualValue(query.QualifiedColumn("tm", "workspace_id"), actor.WorkspaceID), query.EqualValue(query.QualifiedColumn("tm", "subject_id"), actor.SubjectID),
+		query.EqualValue(query.QualifiedColumn("m", "tenant_id"), actor.TenantID), query.EqualValue(query.QualifiedColumn("tm", "tenant_id"), actor.TenantID), query.EqualValue(query.QualifiedColumn("tm", "subject_id"), actor.SubjectID),
 	}
 	if request.ThreadID != "" {
 		filters = append(filters, query.EqualValue(query.QualifiedColumn("m", "thread_id"), request.ThreadID))
@@ -295,7 +295,7 @@ func (s *Store) SearchMessages(ctx context.Context, actor model.Actor, request m
 	joins := []query.Join{query.InnerJoin(membersTable, "tm", query.EqualExpressions(query.QualifiedColumn("tm", "thread_id"), query.QualifiedColumn("m", "thread_id")))}
 	if request.Tag != "" {
 		joins = append(joins, query.InnerJoin(messageTagsTable, "mt", query.EqualExpressions(query.QualifiedColumn("mt", "message_id"), query.QualifiedColumn("m", "message_id"))))
-		filters = append(filters, query.EqualValue(query.QualifiedColumn("mt", "workspace_id"), actor.WorkspaceID), query.EqualValue(query.QualifiedColumn("mt", "tag"), request.Tag))
+		filters = append(filters, query.EqualValue(query.QualifiedColumn("mt", "tenant_id"), actor.TenantID), query.EqualValue(query.QualifiedColumn("mt", "tag"), request.Tag))
 	}
 	builder := query.NewSelectBuilder(s.dialect, messagesTable).Alias("m").Projections(query.Project(query.QualifiedColumn("m", "payload_json"))).Join(joins...)
 	builder = builder.Where(query.And(filters...)).OrderBy(query.DescendingExpression(query.QualifiedColumn("m", "created_at_ms")), query.DescendingExpression(query.QualifiedColumn("m", "message_id"))).Limit(request.Limit)
@@ -314,11 +314,11 @@ func (s *Store) ListReadCursors(ctx context.Context, actor model.Actor, threadID
 	if err := s.requireMembership(ctx, s.database, actor, threadID); err != nil {
 		return nil, err
 	}
-	return s.listReadCursors(ctx, s.database, actor.WorkspaceID, threadID)
+	return s.listReadCursors(ctx, s.database, actor.TenantID, threadID)
 }
 
-func (s *Store) listReadCursors(ctx context.Context, db sqlhost.DBTX, workspaceID, threadID string) ([]model.ReadCursor, error) {
-	statement, args, err := query.NewSelectBuilder(s.dialect, membersTable).Columns("subject_id", "last_read_seq", "read_at_ms").Where(query.And(query.Equal("workspace_id", workspaceID), query.Equal("thread_id", threadID))).OrderBy(query.Ascending("subject_id")).Build()
+func (s *Store) listReadCursors(ctx context.Context, db sqlhost.DBTX, tenantID, threadID string) ([]model.ReadCursor, error) {
+	statement, args, err := query.NewSelectBuilder(s.dialect, membersTable).Columns("subject_id", "last_read_seq", "read_at_ms").Where(query.And(query.Equal("tenant_id", tenantID), query.Equal("thread_id", threadID))).OrderBy(query.Ascending("subject_id")).Build()
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +348,7 @@ func (s *Store) MarkRead(ctx context.Context, actor model.Actor, threadID string
 		if err := s.requireMembership(ctx, tx, actor, threadID); err != nil {
 			return err
 		}
-		statement, args, err := query.NewSelectBuilder(s.dialect, threadsTable).Columns("last_message_seq").Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("thread_id", threadID))).Build()
+		statement, args, err := query.NewSelectBuilder(s.dialect, threadsTable).Columns("last_message_seq").Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("thread_id", threadID))).Build()
 		if err != nil {
 			return err
 		}
@@ -357,7 +357,7 @@ func (s *Store) MarkRead(ctx context.Context, actor model.Actor, threadID string
 			return err
 		}
 		sequence = min(sequence, last)
-		update, updateArgs, err := query.NewUpdateBuilder(s.dialect, membersTable).Set("last_read_seq", sequence).Set("read_at_ms", millis(readAt)).Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("thread_id", threadID), query.Equal("subject_id", actor.SubjectID), query.LessThan("last_read_seq", sequence))).Build()
+		update, updateArgs, err := query.NewUpdateBuilder(s.dialect, membersTable).Set("last_read_seq", sequence).Set("read_at_ms", millis(readAt)).Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("thread_id", threadID), query.Equal("subject_id", actor.SubjectID), query.LessThan("last_read_seq", sequence))).Build()
 		if err != nil {
 			return err
 		}
@@ -371,12 +371,12 @@ func (s *Store) MarkRead(ctx context.Context, actor model.Actor, threadID string
 		}
 		changed = count > 0
 		if changed {
-			threadUpdate, threadArgs, err := query.NewUpdateBuilder(s.dialect, threadsTable).SetExpression("receipt_revision", query.Add(query.Column("receipt_revision"), query.Value(int64(1)))).Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("thread_id", threadID))).Build()
+			threadUpdate, threadArgs, err := query.NewUpdateBuilder(s.dialect, threadsTable).SetExpression("receipt_revision", query.Add(query.Column("receipt_revision"), query.Value(int64(1)))).Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("thread_id", threadID))).Build()
 			if err := exec(ctx, tx, threadUpdate, threadArgs, err); err != nil {
 				return err
 			}
 		}
-		read, readArgs, err := query.NewSelectBuilder(s.dialect, membersTable).Columns("last_read_seq", "read_at_ms").Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("thread_id", threadID), query.Equal("subject_id", actor.SubjectID))).Build()
+		read, readArgs, err := query.NewSelectBuilder(s.dialect, membersTable).Columns("last_read_seq", "read_at_ms").Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("thread_id", threadID), query.Equal("subject_id", actor.SubjectID))).Build()
 		if err != nil {
 			return err
 		}
@@ -391,7 +391,7 @@ func (s *Store) MarkRead(ctx context.Context, actor model.Actor, threadID string
 }
 
 func (s *Store) GetAttachment(ctx context.Context, actor model.Actor, attachmentID string) (model.Attachment, error) {
-	statement, args, err := query.NewSelectBuilder(s.dialect, attachmentsTable).Columns("message_id", "payload_json").Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("attachment_id", attachmentID))).Build()
+	statement, args, err := query.NewSelectBuilder(s.dialect, attachmentsTable).Columns("message_id", "payload_json").Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("attachment_id", attachmentID))).Build()
 	if err != nil {
 		return model.Attachment{}, err
 	}
@@ -404,7 +404,7 @@ func (s *Store) GetAttachment(ctx context.Context, actor model.Actor, attachment
 	if err != nil {
 		return model.Attachment{}, err
 	}
-	message, err := s.loadMessage(ctx, s.database, actor.WorkspaceID, messageID)
+	message, err := s.loadMessage(ctx, s.database, actor.TenantID, messageID)
 	if err != nil {
 		return model.Attachment{}, err
 	}
@@ -428,7 +428,7 @@ func (s *Store) SyncState(ctx context.Context, actor model.Actor) (model.SyncSta
 		query.Project(query.Sum(query.QualifiedColumn("m", "last_read_seq"))),
 		query.Project(query.Sum(query.QualifiedColumn("t", "receipt_revision"))),
 		query.Project(query.Sum(query.QualifiedColumn("t", "updated_at_ms"))),
-	).Join(query.InnerJoin(membersTable, "m", query.EqualExpressions(query.QualifiedColumn("m", "thread_id"), query.QualifiedColumn("t", "thread_id")))).Where(query.And(query.EqualValue(query.QualifiedColumn("t", "workspace_id"), actor.WorkspaceID), query.EqualValue(query.QualifiedColumn("m", "workspace_id"), actor.WorkspaceID), query.EqualValue(query.QualifiedColumn("m", "subject_id"), actor.SubjectID)))
+	).Join(query.InnerJoin(membersTable, "m", query.EqualExpressions(query.QualifiedColumn("m", "thread_id"), query.QualifiedColumn("t", "thread_id")))).Where(query.And(query.EqualValue(query.QualifiedColumn("t", "tenant_id"), actor.TenantID), query.EqualValue(query.QualifiedColumn("m", "tenant_id"), actor.TenantID), query.EqualValue(query.QualifiedColumn("m", "subject_id"), actor.SubjectID)))
 	statement, args, err := builder.Build()
 	if err != nil {
 		return model.SyncState{}, err
@@ -438,7 +438,7 @@ func (s *Store) SyncState(ctx context.Context, actor model.Actor) (model.SyncSta
 	if err := s.database.QueryRowContext(ctx, statement, args...).Scan(&count, &lastTotal, &readTotal, &receiptTotal, &updatedTotal); err != nil {
 		return model.SyncState{}, err
 	}
-	quickStatement, quickArgs, err := query.NewSelectBuilder(s.dialect, quickRepliesTable).Projections(query.Project(query.CountAll()), query.Project(query.Sum(query.Column("updated_at_ms")))).Where(query.Equal("workspace_id", actor.WorkspaceID)).Build()
+	quickStatement, quickArgs, err := query.NewSelectBuilder(s.dialect, quickRepliesTable).Projections(query.Project(query.CountAll()), query.Project(query.Sum(query.Column("updated_at_ms")))).Where(query.Equal("tenant_id", actor.TenantID)).Build()
 	if err != nil {
 		return model.SyncState{}, err
 	}
@@ -448,16 +448,16 @@ func (s *Store) SyncState(ctx context.Context, actor model.Actor) (model.SyncSta
 		return model.SyncState{}, err
 	}
 	hash := sha256.New()
-	_, _ = fmt.Fprintf(hash, "%s\x00%s\x00%d\x00%d\x00%d\x00%d\x00%d\x00%d\x00%d\x00", actor.WorkspaceID, actor.SubjectID, count, lastTotal.Int64, readTotal.Int64, receiptTotal.Int64, updatedTotal.Int64, quickCount, quickUpdatedTotal.Int64)
+	_, _ = fmt.Fprintf(hash, "%s\x00%s\x00%d\x00%d\x00%d\x00%d\x00%d\x00%d\x00%d\x00", actor.TenantID, actor.SubjectID, count, lastTotal.Int64, readTotal.Int64, receiptTotal.Int64, updatedTotal.Int64, quickCount, quickUpdatedTotal.Int64)
 	return model.SyncState{Cursor: hex.EncodeToString(hash.Sum(nil)), UnreadCount: max(0, lastTotal.Int64-readTotal.Int64)}, nil
 }
 
 func (s *Store) loadThread(ctx context.Context, db sqlhost.DBTX, actor model.Actor, threadID string) (model.Thread, error) {
-	out, err := s.loadThreadRecord(ctx, db, actor.WorkspaceID, threadID)
+	out, err := s.loadThreadRecord(ctx, db, actor.TenantID, threadID)
 	if err != nil {
 		return model.Thread{}, err
 	}
-	membership, membershipArgs, err := query.NewSelectBuilder(s.dialect, membersTable).Columns("last_read_seq").Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("thread_id", threadID), query.Equal("subject_id", actor.SubjectID))).Build()
+	membership, membershipArgs, err := query.NewSelectBuilder(s.dialect, membersTable).Columns("last_read_seq").Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("thread_id", threadID), query.Equal("subject_id", actor.SubjectID))).Build()
 	if err != nil {
 		return model.Thread{}, err
 	}
@@ -470,8 +470,8 @@ func (s *Store) loadThread(ctx context.Context, db sqlhost.DBTX, actor model.Act
 	return out, nil
 }
 
-func (s *Store) loadThreadRecord(ctx context.Context, db sqlhost.DBTX, workspaceID, threadID string) (model.Thread, error) {
-	statement, args, err := query.NewSelectBuilder(s.dialect, threadsTable).Columns("payload_json", "last_message_seq", "created_at_ms", "updated_at_ms").Where(query.And(query.Equal("workspace_id", workspaceID), query.Equal("thread_id", threadID))).Build()
+func (s *Store) loadThreadRecord(ctx context.Context, db sqlhost.DBTX, tenantID, threadID string) (model.Thread, error) {
+	statement, args, err := query.NewSelectBuilder(s.dialect, threadsTable).Columns("payload_json", "last_message_seq", "created_at_ms", "updated_at_ms").Where(query.And(query.Equal("tenant_id", tenantID), query.Equal("thread_id", threadID))).Build()
 	if err != nil {
 		return model.Thread{}, err
 	}
@@ -490,12 +490,12 @@ func (s *Store) loadThreadRecord(ctx context.Context, db sqlhost.DBTX, workspace
 	}
 	out.LastMessageSeq = lastMessageSeq
 	out.CreatedAt, out.UpdatedAt = fromMillis(createdAt), fromMillis(updatedAt)
-	out.MemberIDs, err = s.listMembers(ctx, db, workspaceID, threadID)
+	out.MemberIDs, err = s.listMembers(ctx, db, tenantID, threadID)
 	return out, err
 }
 
-func (s *Store) loadMessage(ctx context.Context, db sqlhost.DBTX, workspaceID, messageID string) (model.Message, error) {
-	statement, args, err := query.NewSelectBuilder(s.dialect, messagesTable).Columns("payload_json").Where(query.And(query.Equal("workspace_id", workspaceID), query.Equal("message_id", messageID))).Build()
+func (s *Store) loadMessage(ctx context.Context, db sqlhost.DBTX, tenantID, messageID string) (model.Message, error) {
+	statement, args, err := query.NewSelectBuilder(s.dialect, messagesTable).Columns("payload_json").Where(query.And(query.Equal("tenant_id", tenantID), query.Equal("message_id", messageID))).Build()
 	if err != nil {
 		return model.Message{}, err
 	}
@@ -511,7 +511,7 @@ func (s *Store) loadMessage(ctx context.Context, db sqlhost.DBTX, workspaceID, m
 }
 
 func (s *Store) requireMembership(ctx context.Context, db sqlhost.DBTX, actor model.Actor, threadID string) error {
-	statement, args, err := query.NewSelectBuilder(s.dialect, membersTable).Columns("subject_id").Where(query.And(query.Equal("workspace_id", actor.WorkspaceID), query.Equal("thread_id", threadID), query.Equal("subject_id", actor.SubjectID))).Build()
+	statement, args, err := query.NewSelectBuilder(s.dialect, membersTable).Columns("subject_id").Where(query.And(query.Equal("tenant_id", actor.TenantID), query.Equal("thread_id", threadID), query.Equal("subject_id", actor.SubjectID))).Build()
 	if err != nil {
 		return err
 	}
@@ -523,8 +523,8 @@ func (s *Store) requireMembership(ctx context.Context, db sqlhost.DBTX, actor mo
 	return err
 }
 
-func (s *Store) threadExists(ctx context.Context, db sqlhost.DBTX, workspaceID, threadID string) (bool, error) {
-	statement, args, err := query.NewSelectBuilder(s.dialect, threadsTable).Columns("thread_id").Where(query.And(query.Equal("workspace_id", workspaceID), query.Equal("thread_id", threadID))).Build()
+func (s *Store) threadExists(ctx context.Context, db sqlhost.DBTX, tenantID, threadID string) (bool, error) {
+	statement, args, err := query.NewSelectBuilder(s.dialect, threadsTable).Columns("thread_id").Where(query.And(query.Equal("tenant_id", tenantID), query.Equal("thread_id", threadID))).Build()
 	if err != nil {
 		return false, err
 	}
@@ -536,8 +536,8 @@ func (s *Store) threadExists(ctx context.Context, db sqlhost.DBTX, workspaceID, 
 	return err == nil, err
 }
 
-func (s *Store) listMembers(ctx context.Context, db sqlhost.DBTX, workspaceID, threadID string) ([]string, error) {
-	statement, args, err := query.NewSelectBuilder(s.dialect, membersTable).Columns("subject_id").Where(query.And(query.Equal("workspace_id", workspaceID), query.Equal("thread_id", threadID))).OrderBy(query.Ascending("subject_id")).Limit(200).Build()
+func (s *Store) listMembers(ctx context.Context, db sqlhost.DBTX, tenantID, threadID string) ([]string, error) {
+	statement, args, err := query.NewSelectBuilder(s.dialect, membersTable).Columns("subject_id").Where(query.And(query.Equal("tenant_id", tenantID), query.Equal("thread_id", threadID))).OrderBy(query.Ascending("subject_id")).Limit(200).Build()
 	if err != nil {
 		return nil, err
 	}

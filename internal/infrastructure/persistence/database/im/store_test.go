@@ -23,8 +23,8 @@ import (
 func TestMessageCatchUpTagSearchReceiptsAndDurableSync(t *testing.T) {
 	store := openStore(t)
 	ctx := context.Background()
-	alice := model.Actor{WorkspaceID: "workspace-a", SubjectID: "alice", DisplayName: "Alice"}
-	bob := model.Actor{WorkspaceID: "workspace-a", SubjectID: "bob", DisplayName: "Bob"}
+	alice := model.Actor{TenantID: "tenant-a", SubjectID: "alice", DisplayName: "Alice"}
+	bob := model.Actor{TenantID: "tenant-a", SubjectID: "bob", DisplayName: "Bob"}
 	now := time.Date(2026, 9, 26, 12, 0, 0, 0, time.UTC)
 	thread, err := store.CreateThread(ctx, alice, model.Thread{ID: "thread-1", Kind: model.ThreadDirect, MemberIDs: []string{"alice", "bob"}, CreatedAt: now, UpdatedAt: now})
 	if err != nil {
@@ -83,7 +83,7 @@ func TestMessageCatchUpTagSearchReceiptsAndDurableSync(t *testing.T) {
 func TestConcurrentAppendsHaveContinuousSequences(t *testing.T) {
 	store := openStore(t)
 	ctx := context.Background()
-	actor := model.Actor{WorkspaceID: "workspace-a", SubjectID: "user-a"}
+	actor := model.Actor{TenantID: "tenant-a", SubjectID: "user-a"}
 	now := time.Now().UTC()
 	if _, err := store.CreateThread(ctx, actor, model.Thread{ID: "thread-concurrent", Kind: model.ThreadDirect, MemberIDs: []string{"user-a", "user-b"}, CreatedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func TestConcurrentAppendsHaveContinuousSequences(t *testing.T) {
 func TestThreadListUsesStableCursorAcrossEqualTimestamps(t *testing.T) {
 	store := openStore(t)
 	ctx := context.Background()
-	actor := model.Actor{WorkspaceID: "workspace-a", SubjectID: "user-a"}
+	actor := model.Actor{TenantID: "tenant-a", SubjectID: "user-a"}
 	now := time.Date(2026, 10, 25, 1, 2, 3, 0, time.UTC)
 	for _, id := range []string{"thread-c", "thread-a", "thread-b"} {
 		if _, err := store.CreateThread(ctx, actor, model.Thread{ID: id, Kind: model.ThreadGroup, ClientThreadID: id, MemberIDs: []string{actor.SubjectID}, CreatedAt: now, UpdatedAt: now}); err != nil {
@@ -144,9 +144,9 @@ func TestThreadListUsesStableCursorAcrossEqualTimestamps(t *testing.T) {
 func TestOpaqueContextHistoryMembershipAndQuickReplies(t *testing.T) {
 	store := openStore(t)
 	ctx := context.Background()
-	alice := model.Actor{WorkspaceID: "workspace-a", SubjectID: "alice", DisplayName: "Alice"}
-	bob := model.Actor{WorkspaceID: "workspace-a", SubjectID: "bob", DisplayName: "Bob"}
-	manager := model.Actor{WorkspaceID: "workspace-a", SubjectID: "manager", DisplayName: "Manager"}
+	alice := model.Actor{TenantID: "tenant-a", SubjectID: "alice", DisplayName: "Alice"}
+	bob := model.Actor{TenantID: "tenant-a", SubjectID: "bob", DisplayName: "Bob"}
+	manager := model.Actor{TenantID: "tenant-a", SubjectID: "manager", DisplayName: "Manager"}
 	now := time.Now().UTC()
 	contextRef := model.ContextRef{Namespace: "example-product", ResourceType: "asset", ResourceID: "asset-1"}
 	thread, err := store.CreateThread(ctx, alice, model.Thread{ID: "thread-context-1", Kind: model.ThreadGroup, Context: &contextRef, Title: "Asset discussion", MemberIDs: []string{"alice", "bob"}, CreatedAt: now, UpdatedAt: now})
@@ -193,9 +193,9 @@ func TestOpaqueContextHistoryMembershipAndQuickReplies(t *testing.T) {
 func TestContextProjectionCreatesDeterministicThreadWithoutGrantingServiceMembership(t *testing.T) {
 	store := openStore(t)
 	ctx := context.Background()
-	projector := model.Actor{WorkspaceID: "workspace-a", SubjectID: "service:facility-ops", DisplayName: "Facility Ops"}
-	worker := model.Actor{WorkspaceID: "workspace-a", SubjectID: "worker-1", DisplayName: "Worker"}
-	manager := model.Actor{WorkspaceID: "workspace-a", SubjectID: "manager-1", DisplayName: "Manager"}
+	projector := model.Actor{TenantID: "tenant-a", SubjectID: "service:facility-ops", DisplayName: "Facility Ops"}
+	worker := model.Actor{TenantID: "tenant-a", SubjectID: "worker-1", DisplayName: "Worker"}
+	manager := model.Actor{TenantID: "tenant-a", SubjectID: "manager-1", DisplayName: "Manager"}
 	now := time.Date(2026, 10, 25, 8, 30, 0, 0, time.UTC)
 	contextRef := model.ContextRef{Namespace: "facility_ops", ResourceType: "site", ResourceID: "site-1"}
 	thread := model.Thread{ID: "imthr_context_projection", Kind: model.ThreadGroup, Context: &contextRef, MemberIDs: []string{}, CreatedAt: now, UpdatedAt: now}
@@ -231,7 +231,7 @@ func TestContextProjectionCreatesDeterministicThreadWithoutGrantingServiceMember
 func TestCreateReplayCannotMutateExistingThread(t *testing.T) {
 	store := openStore(t)
 	ctx := context.Background()
-	actor := model.Actor{WorkspaceID: "workspace-a", SubjectID: "user-a"}
+	actor := model.Actor{TenantID: "tenant-a", SubjectID: "user-a"}
 	now := time.Now().UTC()
 	initial := model.Thread{ID: "thread-group", Kind: model.ThreadGroup, ClientThreadID: "group-1", Title: "Original", MemberIDs: []string{"user-a", "user-b"}, CreatedAt: now, UpdatedAt: now}
 	if _, err := store.CreateThread(ctx, actor, initial); err != nil {

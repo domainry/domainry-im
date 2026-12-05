@@ -5,11 +5,11 @@ go 1.26.0
 toolchain go1.26.5
 
 require (
-	github.com/domainry/domainry-foundation v0.2.37
-	github.com/domainry/domainry-identity-sdk v0.1.46
-	github.com/domainry/domainry-knowledge-sdk v0.1.47
-	github.com/domainry/domainry-monitoring-sdk v0.2.5
-	github.com/domainry/domainry-orm v0.1.35
+	github.com/domainry/domainry-foundation v0.2.39
+	github.com/domainry/domainry-identity-sdk v0.1.50
+	github.com/domainry/domainry-knowledge-sdk v0.1.49
+	github.com/domainry/domainry-monitoring-sdk v0.2.9
+	github.com/domainry/domainry-orm v0.1.36
 	github.com/jackc/pgx/v5 v5.10.0
 	go.opentelemetry.io/otel v1.45.0
 	go.opentelemetry.io/otel/sdk v1.45.0
@@ -20,10 +20,10 @@ require (
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/domainry/domainry-connector-sdk v0.1.25 // indirect
-	github.com/domainry/domainry-integration-sdk v0.1.31 // indirect
-	github.com/domainry/domainry-report-sdk v0.1.31 // indirect
-	github.com/domainry/domainry-tools-sdk v0.1.30 // indirect
+	github.com/domainry/domainry-connector-sdk v0.1.27 // indirect
+	github.com/domainry/domainry-integration-sdk v0.1.32 // indirect
+	github.com/domainry/domainry-report-sdk v0.1.33 // indirect
+	github.com/domainry/domainry-tools-sdk v0.1.32 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect

@@ -26,12 +26,12 @@ type Dialect interface {
 }
 
 var ownership = []schemaownership.Table{
-	{Name: threadsTable, Owner: MigrationOwner, Kind: schemaownership.KindEntity, WorkspaceScope: schemaownership.ScopeWorkspace, RetentionClass: schemaownership.RetentionProduct, PrimaryKey: []string{"id"}, EntityIDColumn: "thread_id", EntityIDPrefix: "imthr", BusinessKey: []string{"thread_id"}, BoundedQueryPath: "workspace membership or exact opaque context", DeletionPolicy: "workspace deletion removes all conversation threads"},
-	{Name: membersTable, Owner: MigrationOwner, Kind: schemaownership.KindRelation, WorkspaceScope: schemaownership.ScopeWorkspace, RetentionClass: schemaownership.RetentionUserErase, PrimaryKey: []string{"id"}, BoundedQueryPath: "workspace, subject and thread membership lookup", DeletionPolicy: "subject erasure removes memberships and read cursors"},
-	{Name: messagesTable, Owner: MigrationOwner, Kind: schemaownership.KindEntity, WorkspaceScope: schemaownership.ScopeWorkspace, RetentionClass: schemaownership.RetentionProduct, PrimaryKey: []string{"id"}, EntityIDColumn: "message_id", EntityIDPrefix: "immsg", BusinessKey: []string{"message_id"}, BoundedQueryPath: "workspace member threads with sequence or bounded search", DeletionPolicy: "workspace deletion removes messages"},
-	{Name: messageTagsTable, Owner: MigrationOwner, Kind: schemaownership.KindRelation, WorkspaceScope: schemaownership.ScopeWorkspace, RetentionClass: schemaownership.RetentionProduct, PrimaryKey: []string{"id"}, BoundedQueryPath: "workspace and exact tag", DeletionPolicy: "message deletion removes tags"},
-	{Name: attachmentsTable, Owner: MigrationOwner, Kind: schemaownership.KindEntity, WorkspaceScope: schemaownership.ScopeWorkspace, RetentionClass: schemaownership.RetentionProduct, PrimaryKey: []string{"id"}, EntityIDColumn: "attachment_id", EntityIDPrefix: "imatt", BusinessKey: []string{"attachment_id"}, BoundedQueryPath: "workspace attachment identity after membership authorization", DeletionPolicy: "workspace deletion removes attachment metadata and objects"},
-	{Name: quickRepliesTable, Owner: MigrationOwner, Kind: schemaownership.KindDependent, WorkspaceScope: schemaownership.ScopeWorkspace, RetentionClass: schemaownership.RetentionProduct, PrimaryKey: []string{"id"}, BoundedQueryPath: "workspace bounded quick reply list", DeletionPolicy: "workspace deletion removes quick replies"},
+	{Name: threadsTable, Owner: MigrationOwner, Kind: schemaownership.KindEntity, TenantScope: schemaownership.ScopeTenant, RetentionClass: schemaownership.RetentionProduct, PrimaryKey: []string{"id"}, EntityIDColumn: "thread_id", EntityIDPrefix: "imthr", BusinessKey: []string{"thread_id"}, BoundedQueryPath: "tenant membership or exact opaque context", DeletionPolicy: "tenant deletion removes all conversation threads"},
+	{Name: membersTable, Owner: MigrationOwner, Kind: schemaownership.KindRelation, TenantScope: schemaownership.ScopeTenant, RetentionClass: schemaownership.RetentionUserErase, PrimaryKey: []string{"id"}, BoundedQueryPath: "tenant, subject and thread membership lookup", DeletionPolicy: "subject erasure removes memberships and read cursors"},
+	{Name: messagesTable, Owner: MigrationOwner, Kind: schemaownership.KindEntity, TenantScope: schemaownership.ScopeTenant, RetentionClass: schemaownership.RetentionProduct, PrimaryKey: []string{"id"}, EntityIDColumn: "message_id", EntityIDPrefix: "immsg", BusinessKey: []string{"message_id"}, BoundedQueryPath: "tenant member threads with sequence or bounded search", DeletionPolicy: "tenant deletion removes messages"},
+	{Name: messageTagsTable, Owner: MigrationOwner, Kind: schemaownership.KindRelation, TenantScope: schemaownership.ScopeTenant, RetentionClass: schemaownership.RetentionProduct, PrimaryKey: []string{"id"}, BoundedQueryPath: "tenant and exact tag", DeletionPolicy: "message deletion removes tags"},
+	{Name: attachmentsTable, Owner: MigrationOwner, Kind: schemaownership.KindEntity, TenantScope: schemaownership.ScopeTenant, RetentionClass: schemaownership.RetentionProduct, PrimaryKey: []string{"id"}, EntityIDColumn: "attachment_id", EntityIDPrefix: "imatt", BusinessKey: []string{"attachment_id"}, BoundedQueryPath: "tenant attachment identity after membership authorization", DeletionPolicy: "tenant deletion removes attachment metadata and objects"},
+	{Name: quickRepliesTable, Owner: MigrationOwner, Kind: schemaownership.KindDependent, TenantScope: schemaownership.ScopeTenant, RetentionClass: schemaownership.RetentionProduct, PrimaryKey: []string{"id"}, BoundedQueryPath: "tenant bounded quick reply list", DeletionPolicy: "tenant deletion removes quick replies"},
 }
 
 func SchemaOwnership() []schemaownership.Table { return schemaownership.Clone(ownership) }
@@ -46,31 +46,31 @@ func SchemaMigrations(d Dialect) ([]migration.Migration, error) {
 		Build() (string, []any, error)
 	}{
 		physicalTable(d, threadsTable).IfNotExists().Columns(
-			required("thread_id", ormschema.TextKey(96)), required("workspace_id", ormschema.TextKey(255)), required("kind", ormschema.TextKey(32)), required("client_thread_id", ormschema.TextKey(128)), required("context_namespace", ormschema.TextKey(255)), required("context_resource_type", ormschema.TextKey(255)), required("context_resource_id", ormschema.TextKey(255)), required("title", ormschema.Text()), required("created_by", ormschema.TextKey(255)), required("last_message_seq", ormschema.BigInt()), required("receipt_revision", ormschema.BigInt()), required("created_at_ms", ormschema.BigInt()), required("updated_at_ms", ormschema.BigInt()), required("payload_json", ormschema.LongText()),
+			required("thread_id", ormschema.TextKey(96)), required("tenant_id", ormschema.TextKey(255)), required("kind", ormschema.TextKey(32)), required("client_thread_id", ormschema.TextKey(128)), required("context_namespace", ormschema.TextKey(255)), required("context_resource_type", ormschema.TextKey(255)), required("context_resource_id", ormschema.TextKey(255)), required("title", ormschema.Text()), required("created_by", ormschema.TextKey(255)), required("last_message_seq", ormschema.BigInt()), required("receipt_revision", ormschema.BigInt()), required("created_at_ms", ormschema.BigInt()), required("updated_at_ms", ormschema.BigInt()), required("payload_json", ormschema.LongText()),
 		).PrimaryKey("id").Unique("thread_id"),
-		ormschema.NewIndex(d, "idx_im_threads_workspace_updated", threadsTable).Columns("workspace_id", "updated_at_ms"),
-		ormschema.NewIndex(d, "idx_im_threads_context", threadsTable).Columns("workspace_id", "context_namespace", "context_resource_type", "context_resource_id"),
+		ormschema.NewIndex(d, "idx_im_threads_tenant_updated", threadsTable).Columns("tenant_id", "updated_at_ms"),
+		ormschema.NewIndex(d, "idx_im_threads_context", threadsTable).Columns("tenant_id", "context_namespace", "context_resource_type", "context_resource_id"),
 		physicalTable(d, membersTable).IfNotExists().Columns(
-			required("workspace_id", ormschema.TextKey(255)), required("thread_id", ormschema.TextKey(96)), required("subject_id", ormschema.TextKey(255)), required("joined_at_ms", ormschema.BigInt()), required("last_read_seq", ormschema.BigInt()), required("read_at_ms", ormschema.BigInt()),
+			required("tenant_id", ormschema.TextKey(255)), required("thread_id", ormschema.TextKey(96)), required("subject_id", ormschema.TextKey(255)), required("joined_at_ms", ormschema.BigInt()), required("last_read_seq", ormschema.BigInt()), required("read_at_ms", ormschema.BigInt()),
 		).PrimaryKey("id").Unique("thread_id", "subject_id"),
-		ormschema.NewIndex(d, "idx_im_members_subject", membersTable).Columns("workspace_id", "subject_id", "thread_id"),
+		ormschema.NewIndex(d, "idx_im_members_subject", membersTable).Columns("tenant_id", "subject_id", "thread_id"),
 		physicalTable(d, messagesTable).IfNotExists().Columns(
-			required("message_id", ormschema.TextKey(96)), required("workspace_id", ormschema.TextKey(255)), required("thread_id", ormschema.TextKey(96)), required("sequence", ormschema.BigInt()), required("client_message_id", ormschema.TextKey(128)), required("sender_subject_id", ormschema.TextKey(255)), required("content_type", ormschema.TextKey(128)), required("body_text", ormschema.LongText()), required("created_at_ms", ormschema.BigInt()), required("payload_json", ormschema.LongText()),
+			required("message_id", ormschema.TextKey(96)), required("tenant_id", ormschema.TextKey(255)), required("thread_id", ormschema.TextKey(96)), required("sequence", ormschema.BigInt()), required("client_message_id", ormschema.TextKey(128)), required("sender_subject_id", ormschema.TextKey(255)), required("content_type", ormschema.TextKey(128)), required("body_text", ormschema.LongText()), required("created_at_ms", ormschema.BigInt()), required("payload_json", ormschema.LongText()),
 		).PrimaryKey("id").Unique("message_id").Unique("thread_id", "sequence").Unique("thread_id", "sender_subject_id", "client_message_id"),
-		ormschema.NewIndex(d, "idx_im_messages_thread_sequence", messagesTable).Columns("workspace_id", "thread_id", "sequence"),
-		ormschema.NewIndex(d, "idx_im_messages_search", messagesTable).Columns("workspace_id", "content_type", "created_at_ms"),
+		ormschema.NewIndex(d, "idx_im_messages_thread_sequence", messagesTable).Columns("tenant_id", "thread_id", "sequence"),
+		ormschema.NewIndex(d, "idx_im_messages_search", messagesTable).Columns("tenant_id", "content_type", "created_at_ms"),
 		physicalTable(d, messageTagsTable).IfNotExists().Columns(
-			required("message_id", ormschema.TextKey(96)), required("workspace_id", ormschema.TextKey(255)), required("tag", ormschema.TextKey(64)), required("created_at_ms", ormschema.BigInt()),
+			required("message_id", ormschema.TextKey(96)), required("tenant_id", ormschema.TextKey(255)), required("tag", ormschema.TextKey(64)), required("created_at_ms", ormschema.BigInt()),
 		).PrimaryKey("id").Unique("message_id", "tag"),
-		ormschema.NewIndex(d, "idx_im_message_tags_lookup", messageTagsTable).Columns("workspace_id", "tag", "created_at_ms", "message_id"),
+		ormschema.NewIndex(d, "idx_im_message_tags_lookup", messageTagsTable).Columns("tenant_id", "tag", "created_at_ms", "message_id"),
 		physicalTable(d, attachmentsTable).IfNotExists().Columns(
-			required("attachment_id", ormschema.TextKey(96)), required("workspace_id", ormschema.TextKey(255)), required("message_id", ormschema.TextKey(96)), required("file_id", ormschema.TextKey(96)), required("payload_json", ormschema.LongText()),
+			required("attachment_id", ormschema.TextKey(96)), required("tenant_id", ormschema.TextKey(255)), required("message_id", ormschema.TextKey(96)), required("file_id", ormschema.TextKey(96)), required("payload_json", ormschema.LongText()),
 		).PrimaryKey("id").Unique("attachment_id"),
-		ormschema.NewIndex(d, "idx_im_attachments_message", attachmentsTable).Columns("workspace_id", "message_id"),
+		ormschema.NewIndex(d, "idx_im_attachments_message", attachmentsTable).Columns("tenant_id", "message_id"),
 		physicalTable(d, quickRepliesTable).IfNotExists().Columns(
-			required("workspace_id", ormschema.TextKey(255)), required("reply_key", ormschema.TextKey(64)), required("enabled", ormschema.Boolean()), required("sort_order", ormschema.Integer()), required("updated_at_ms", ormschema.BigInt()), required("payload_json", ormschema.LongText()),
-		).PrimaryKey("id").Unique("workspace_id", "reply_key"),
-		ormschema.NewIndex(d, "idx_im_quick_replies_list", quickRepliesTable).Columns("workspace_id", "enabled", "sort_order", "reply_key"),
+			required("tenant_id", ormschema.TextKey(255)), required("reply_key", ormschema.TextKey(64)), required("enabled", ormschema.Boolean()), required("sort_order", ormschema.Integer()), required("updated_at_ms", ormschema.BigInt()), required("payload_json", ormschema.LongText()),
+		).PrimaryKey("id").Unique("tenant_id", "reply_key"),
+		ormschema.NewIndex(d, "idx_im_quick_replies_list", quickRepliesTable).Columns("tenant_id", "enabled", "sort_order", "reply_key"),
 	}
 	for _, builder := range builders {
 		statement, args, err := builder.Build()

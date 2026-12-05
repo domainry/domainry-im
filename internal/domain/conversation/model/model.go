@@ -32,7 +32,7 @@ const (
 )
 
 type Actor struct {
-	WorkspaceID string
+	TenantID    string
 	SubjectID   string
 	DisplayName string
 }

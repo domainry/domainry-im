@@ -9,7 +9,7 @@ import (
 )
 
 func TestOpenRegistersApplicationAndReconcilesEveryIMPermission(t *testing.T) {
-	app := identity.ApplicationRef{WorkspaceID: "workspace-a", ApplicationKey: "domainry-im"}
+	app := identity.ApplicationRef{TenantID: "tenant-a", ApplicationKey: "domainry-im"}
 	applications := &applicationRegistryTestStub{}
 	permissions := &permissionRegistryTestStub{}
 	binding := &bindingTestStub{
@@ -40,7 +40,7 @@ func TestOpenRegistersApplicationAndReconcilesEveryIMPermission(t *testing.T) {
 }
 
 func TestOpenFailsClosedForIncompatibleIdentityMode(t *testing.T) {
-	app := identity.ApplicationRef{WorkspaceID: "workspace-a", ApplicationKey: "domainry-im"}
+	app := identity.ApplicationRef{TenantID: "tenant-a", ApplicationKey: "domainry-im"}
 	binding := &bindingTestStub{
 		descriptor: identity.Descriptor{
 			ProtocolVersion: identity.CurrentProtocolVersion, BundleVersion: identity.CurrentPolicyBundleVersion,

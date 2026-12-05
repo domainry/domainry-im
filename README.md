@@ -14,7 +14,7 @@ Redis、Etcd 或 WebSocket。
 - 任意标签及标签/正文/会话搜索
 - 未读数和逐成员已读游标
 - 通用外部资源上下文及具备独立权限的上下文历史只读访问
-- Workspace 级常用语配置
+- Tenant 级常用语配置
 - 通用附件上传、下载、校验，以及可选拍摄时间和定位元数据
 - 可恢复 SSE 同步提示；数据库游标是事实，SSE 不是消息事实源
 
@@ -31,10 +31,10 @@ Redis、Etcd 或 WebSocket。
 
 ## 会话和扩展模型
 
-一对一会话由 Workspace 与两个成员确定，重复创建返回同一会话。群组有两种互斥标识：
+一对一会话由 Tenant 与两个成员确定，重复创建返回同一会话。群组有两种互斥标识：
 
 - 普通群组提供稳定的 `client_thread_id`；
-- 外部资源群组提供 `context`，同一 Workspace 下同一上下文只有一个会话。
+- 外部资源群组提供 `context`，同一 Tenant 下同一上下文只有一个会话。
 
 外部上下文示例：
 
@@ -88,7 +88,7 @@ module                               Action、Schema、表归属声明
 
 领域服务不读取 Identity 上下文，也不依赖 `net/http` 或 `database/sql`。HTTP 路由从
 代码注册的 ActionDefinition 派生，每个业务路由要求同名 Permission；持久化层继续做
-Workspace 和会话成员校验。
+Tenant 和会话成员校验。
 
 独立服务启动时向 Identity 注册 Application，并用 `module:im` 权限快照精确对账 17 个
 终端用户 Permission；另有一个只接受 Identity 短期 application-service token 的业务投影
@@ -210,7 +210,7 @@ Authorization: Bearer <domainry-access-token>
 | `DOMAINRY_IM_SSE_HEARTBEAT` | SSE 心跳周期，默认 `15s` |
 | `DOMAINRY_IM_IDENTITY_ENDPOINT` | Domainry Identity 地址，必填 |
 | `DOMAINRY_IM_IDENTITY_ISSUER` | Token issuer，必填 |
-| `DOMAINRY_IM_WORKSPACE_ID` | 本服务绑定的 Workspace，必填 |
+| `DOMAINRY_IM_TENANT_ID` | 本服务绑定的 Tenant，必填 |
 | `DOMAINRY_IM_APPLICATION_KEY` | Identity audience，默认 `domainry-im` |
 | `DOMAINRY_IM_IDENTITY_SERVICE_TOKEN` | 可选服务凭据 |
 | `DOMAINRY_IM_KNOWLEDGE_ENDPOINT` | 独立 Domainry Knowledge 服务地址，必填 |

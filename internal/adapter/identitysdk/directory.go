@@ -22,7 +22,7 @@ func NewDirectory(binding identity.Binding) (*Directory, error) {
 
 // ValidateMembers rejects unknown or inactive Identity users before their IDs
 // become durable conversation membership. The application binding already
-// scopes Projection to the configured workspace.
+// scopes Projection to the configured tenant.
 func (d *Directory) ValidateMembers(ctx context.Context, subjectIDs []string) error {
 	if d == nil || d.projection == nil {
 		return &model.Error{Class: "unavailable", Code: "im.member_directory_unavailable"}

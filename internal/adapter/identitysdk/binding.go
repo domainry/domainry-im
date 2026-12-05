@@ -22,8 +22,8 @@ func Open(ctx context.Context, options Options) (identity.Binding, error) {
 		return nil, fmt.Errorf("IM SaaS Identity factory and lifecycle context are required")
 	}
 	application := options.Application
-	if !application.WorkspaceID.Valid() || !application.ApplicationKey.Valid() {
-		return nil, fmt.Errorf("IM SaaS Identity workspace and application are required")
+	if !application.TenantID.Valid() || !application.ApplicationKey.Valid() {
+		return nil, fmt.Errorf("IM SaaS Identity tenant and application are required")
 	}
 	binding, err := options.Factory.Open(ctx, application)
 	if err != nil {

@@ -122,7 +122,7 @@ func (s *Service) CreateThread(ctx context.Context, actor model.Actor, request m
 	if err := s.directory.ValidateMembers(ctx, members); err != nil {
 		return model.Thread{}, err
 	}
-	threadID, err := deterministicThreadID(actor.WorkspaceID, request.Kind, request.ClientThreadID, contextRef, members)
+	threadID, err := deterministicThreadID(actor.TenantID, request.Kind, request.ClientThreadID, contextRef, members)
 	if err != nil {
 		return model.Thread{}, err
 	}
@@ -241,7 +241,7 @@ func (s *Service) SendContextMessage(ctx context.Context, actor model.Actor, con
 	if model.MessageKind(strings.TrimSpace(string(request.Kind))) != model.MessageStructured || len(request.Attachments) != 0 {
 		return model.Message{}, model.Invalid("im.context_projection_content_invalid")
 	}
-	threadID, err := deterministicThreadID(actor.WorkspaceID, model.ThreadGroup, "", &contextRef, nil)
+	threadID, err := deterministicThreadID(actor.TenantID, model.ThreadGroup, "", &contextRef, nil)
 	if err != nil {
 		return model.Message{}, err
 	}
@@ -540,7 +540,7 @@ func (s *Service) Ready(ctx context.Context) error { return s.repository.Ready(c
 func (s *Service) Close() error                    { return s.repository.Close() }
 
 func validateActor(actor model.Actor) error {
-	if !stableID.MatchString(strings.TrimSpace(actor.WorkspaceID)) || !stableID.MatchString(strings.TrimSpace(actor.SubjectID)) {
+	if !stableID.MatchString(strings.TrimSpace(actor.TenantID)) || !stableID.MatchString(strings.TrimSpace(actor.SubjectID)) {
 		return &model.Error{Class: "forbidden", Code: "im.actor_invalid"}
 	}
 	return nil
@@ -696,7 +696,7 @@ func compactJSON(value json.RawMessage) (json.RawMessage, error) {
 	return json.RawMessage(append([]byte(nil), output.Bytes()...)), nil
 }
 
-func deterministicThreadID(workspaceID string, kind model.ThreadKind, clientThreadID string, contextRef *model.ContextRef, members []string) (string, error) {
+func deterministicThreadID(tenantID string, kind model.ThreadKind, clientThreadID string, contextRef *model.ContextRef, members []string) (string, error) {
 	identity := strings.Join(members, "\x00")
 	if kind == model.ThreadGroup {
 		identity = "client\x00" + clientThreadID
@@ -704,7 +704,7 @@ func deterministicThreadID(workspaceID string, kind model.ThreadKind, clientThre
 			identity = "context\x00" + contextRef.Namespace + "\x00" + contextRef.ResourceType + "\x00" + contextRef.ResourceID
 		}
 	}
-	value, err := entityid.Derive("imthr", "im.thread", workspaceID, string(kind), identity)
+	value, err := entityid.Derive("imthr", "im.thread", tenantID, string(kind), identity)
 	if err != nil {
 		return "", &model.Error{Class: "unavailable", Code: "im.identifier_unavailable", Cause: err}
 	}

@@ -13,7 +13,7 @@ import (
 )
 
 func TestResolverRequiresExactPermissionAndCanonicalAllScope(t *testing.T) {
-	resolver, err := NewResolver("workspace-a")
+	resolver, err := NewResolver("tenant-a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,11 +21,11 @@ func TestResolverRequiresExactPermissionAndCanonicalAllScope(t *testing.T) {
 		ContractVersion:       identity.CurrentPolicyBundleVersion,
 		AuthorizationRevision: "revision-1",
 		ExpiresAt:             time.Now().Add(time.Hour),
-		Subject:               identity.Subject{WorkspaceID: "workspace-a", SubjectID: "user-a"},
+		Subject:               identity.Subject{TenantID: "tenant-a", SubjectID: "user-a"},
 		FunctionGrants:        []identity.FunctionGrant{{Resource: "im.threads", Action: "list", Effect: identity.EffectAllow}},
 		DataPolicies:          []identity.DataPolicy{{Key: "im.threads.list", Resource: "im.threads", Action: "list", Effect: identity.EffectAllow, DataScopes: []identity.DataScope{identity.DataScopeAll}}},
 	}
-	principal := identity.Principal{Known: true, WorkspaceID: "workspace-a", UserID: "user-a", User: identity.User{ID: 9876, UserID: "user-a", Name: "User A", Status: identity.UserStatusActive}, AccessBundle: &bundle}
+	principal := identity.Principal{Known: true, TenantID: "tenant-a", UserID: "user-a", User: identity.User{ID: 9876, UserID: "user-a", Name: "User A", Status: identity.UserStatusActive}, AccessBundle: &bundle}
 	ctx := identity.WithRequestIdentity(context.Background(), identity.RequestIdentity{Principal: principal})
 	actor, err := resolver.Resolve(ctx, "im.threads.list")
 	if err != nil || actor.SubjectID != "user-a" || actor.DisplayName != "User A" {
@@ -48,15 +48,15 @@ func TestResolverRequiresExactPermissionAndCanonicalAllScope(t *testing.T) {
 func TestApplicationServiceAuthenticatorPublishesOnlyExactProjectionActor(t *testing.T) {
 	verifier := &applicationServiceVerifierStub{principal: identity.ApplicationServicePrincipal{
 		SubjectID:   "service:facility-ops",
-		Application: identity.ApplicationRef{WorkspaceID: "workspace-a", ApplicationKey: "facility-ops"},
+		Application: identity.ApplicationRef{TenantID: "tenant-a", ApplicationKey: "facility-ops"},
 		Audience:    "facility-ops",
 	}}
 	binding := &bindingTestStub{verifier: verifier}
-	authenticator, err := NewApplicationServiceAuthenticator(binding, "workspace-a", "facility-ops")
+	authenticator, err := NewApplicationServiceAuthenticator(binding, "tenant-a", "facility-ops")
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolver, err := NewResolver("workspace-a")
+	resolver, err := NewResolver("tenant-a")
 	if err != nil {
 		t.Fatal(err)
 	}

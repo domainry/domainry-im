@@ -34,8 +34,8 @@ type Service struct {
 }
 
 func Open(ctx context.Context, settings config.Config) (*Service, error) {
-	identityFactory := identityremote.NewFactory(identityremote.Config{Endpoint: settings.IdentityEndpoint, WorkspaceID: settings.IdentityWorkspaceID, Issuer: settings.IdentityIssuer, Audience: settings.IdentityApplicationKey, ServiceAccessToken: settings.IdentityServiceAccessToken})
-	identityBinding, err := identityadapter.Open(ctx, identityadapter.Options{Factory: identityFactory, Application: identitysdk.ApplicationRef{WorkspaceID: identitysdk.WorkspaceID(settings.IdentityWorkspaceID), ApplicationKey: identitysdk.ApplicationKey(settings.IdentityApplicationKey)}})
+	identityFactory := identityremote.NewFactory(identityremote.Config{Endpoint: settings.IdentityEndpoint, TenantID: settings.IdentityTenantID, Issuer: settings.IdentityIssuer, Audience: settings.IdentityApplicationKey, ServiceAccessToken: settings.IdentityServiceAccessToken})
+	identityBinding, err := identityadapter.Open(ctx, identityadapter.Options{Factory: identityFactory, Application: identitysdk.ApplicationRef{TenantID: identitysdk.TenantID(settings.IdentityTenantID), ApplicationKey: identitysdk.ApplicationKey(settings.IdentityApplicationKey)}})
 	if err != nil {
 		return nil, fmt.Errorf("open Domainry Identity binding: %w", err)
 	}
@@ -99,7 +99,7 @@ func Open(ctx context.Context, settings config.Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	actors, err := identityadapter.NewResolver(settings.IdentityWorkspaceID)
+	actors, err := identityadapter.NewResolver(settings.IdentityTenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func Open(ctx context.Context, settings config.Config) (*Service, error) {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
-	serviceAuth, err := identityadapter.NewApplicationServiceAuthenticator(identityBinding, settings.IdentityWorkspaceID, settings.IdentityApplicationKey)
+	serviceAuth, err := identityadapter.NewApplicationServiceAuthenticator(identityBinding, settings.IdentityTenantID, settings.IdentityApplicationKey)
 	if err != nil {
 		return nil, err
 	}

@@ -20,7 +20,7 @@ type fileServiceStub struct {
 
 func (value *fileServiceStub) Upload(_ context.Context, authority knowledgefiles.Authority, input knowledgefiles.Upload) (knowledgefiles.File, error) {
 	sum := sha256.Sum256(input.Data)
-	value.file = knowledgefiles.File{ID: "file_0123456789abcdef0123456789abcdef", WorkspaceID: authority.WorkspaceID, CreatedBy: authority.SubjectID, Filename: input.Filename, ContentType: "image/jpeg", SizeBytes: int64(len(input.Data)), SHA256: hex.EncodeToString(sum[:])}
+	value.file = knowledgefiles.File{ID: "file_0123456789abcdef0123456789abcdef", TenantID: authority.TenantID, CreatedBy: authority.SubjectID, Filename: input.Filename, ContentType: "image/jpeg", SizeBytes: int64(len(input.Data)), SHA256: hex.EncodeToString(sum[:])}
 	value.data = append([]byte(nil), input.Data...)
 	return value.file, nil
 }
@@ -54,7 +54,7 @@ func TestStoreKeepsKnowledgeFileIDAndIMResourceBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	actor := model.Actor{WorkspaceID: "workspace-a", SubjectID: "user-a"}
+	actor := model.Actor{TenantID: "tenant-a", SubjectID: "user-a"}
 	content := []byte{0xff, 0xd8, 0xff, 0xdb}
 	attachment, err := store.Save(t.Context(), actor, "photo.jpg", "image/jpeg", &byteReader{data: content}, 1024)
 	if err != nil || attachment.FileID != files.file.ID {
@@ -66,10 +66,10 @@ func TestStoreKeepsKnowledgeFileIDAndIMResourceBinding(t *testing.T) {
 	if err = store.Validate(t.Context(), actor, attachment); err != nil {
 		t.Fatal(err)
 	}
-	if err = store.Validate(t.Context(), model.Actor{WorkspaceID: actor.WorkspaceID, SubjectID: "user-b"}, attachment); err == nil {
+	if err = store.Validate(t.Context(), model.Actor{TenantID: actor.TenantID, SubjectID: "user-b"}, attachment); err == nil {
 		t.Fatal("another user claimed the unbound upload")
 	}
-	reader, err := store.Open(t.Context(), model.Actor{WorkspaceID: actor.WorkspaceID, SubjectID: "user-b"}, attachment.FileID)
+	reader, err := store.Open(t.Context(), model.Actor{TenantID: actor.TenantID, SubjectID: "user-b"}, attachment.FileID)
 	if err != nil {
 		t.Fatal(err)
 	}

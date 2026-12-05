@@ -6,7 +6,7 @@ func requiredEnvironment(t *testing.T) {
 	t.Helper()
 	t.Setenv("DOMAINRY_IM_IDENTITY_ENDPOINT", "https://identity.example.test")
 	t.Setenv("DOMAINRY_IM_IDENTITY_ISSUER", "https://issuer.example.test")
-	t.Setenv("DOMAINRY_IM_WORKSPACE_ID", "workspace-1")
+	t.Setenv("DOMAINRY_IM_TENANT_ID", "tenant-1")
 	t.Setenv("DOMAINRY_IM_KNOWLEDGE_ENDPOINT", "https://knowledge.example.test")
 	t.Setenv("DOMAINRY_IM_KNOWLEDGE_SERVICE_TOKEN", "service-token")
 	t.Setenv("DOMAINRY_IM_OPERATIONS_ACCESS_TOKEN", "operations-token")

@@ -70,12 +70,12 @@ func (s *Store) Save(ctx context.Context, actor model.Actor, filename, suppliedC
 	if filename == "." || filename == "/" {
 		filename = "attachment" + extension(contentType)
 	}
-	workspaceDigest := sha256.Sum256([]byte(actor.WorkspaceID))
+	tenantDigest := sha256.Sum256([]byte(actor.TenantID))
 	random := make([]byte, 16)
 	if _, err := rand.Read(random); err != nil {
 		return model.Attachment{}, fmt.Errorf("create attachment object key: %w", err)
 	}
-	directoryKey := hex.EncodeToString(workspaceDigest[:8])
+	directoryKey := hex.EncodeToString(tenantDigest[:8])
 	directory := filepath.Join(s.root, directoryKey)
 	if err := os.MkdirAll(directory, 0o750); err != nil {
 		return model.Attachment{}, fmt.Errorf("create attachment directory: %w", err)
@@ -123,8 +123,8 @@ func (s *Store) Open(ctx context.Context, actor model.Actor, fileID string) (io.
 	if !fileIDPattern.MatchString(fileID) {
 		return nil, errors.New("invalid attachment file ID")
 	}
-	workspaceDigest := sha256.Sum256([]byte(actor.WorkspaceID))
-	target := filepath.Join(s.root, hex.EncodeToString(workspaceDigest[:8]), fileID)
+	tenantDigest := sha256.Sum256([]byte(actor.TenantID))
+	target := filepath.Join(s.root, hex.EncodeToString(tenantDigest[:8]), fileID)
 	relative, err := filepath.Rel(s.root, target)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return nil, errors.New("attachment file ID escapes storage root")

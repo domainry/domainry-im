@@ -37,7 +37,7 @@ func (s *Store) IMTraceDetail(ctx context.Context, request monitoringcontract.Tr
 	if request.ContentReference != monitoringmodel.IMMessageContentReference(request.OwnerExecutionID) {
 		return monitoringcontract.TraceDetail{}, imTraceDetailError(monitoringcontract.TraceDetailErrorNotFound, nil)
 	}
-	record, err := s.imMessageTraceRecord(ctx, principal.WorkspaceID, request.OwnerExecutionID)
+	record, err := s.imMessageTraceRecord(ctx, principal.TenantID, request.OwnerExecutionID)
 	if err == sql.ErrNoRows {
 		return monitoringcontract.TraceDetail{}, imTraceDetailError(monitoringcontract.TraceDetailErrorNotFound, nil)
 	}
@@ -74,10 +74,10 @@ func (s *Store) IMTraceDetail(ctx context.Context, request monitoringcontract.Tr
 	}, nil
 }
 
-func (s *Store) imMessageTraceRecord(ctx context.Context, workspaceID, messageID string) (imMessageTraceRecord, error) {
+func (s *Store) imMessageTraceRecord(ctx context.Context, tenantID, messageID string) (imMessageTraceRecord, error) {
 	statement, arguments, err := query.NewSelectBuilder(s.dialect, messagesTable).
 		Columns("payload_json", "created_at_ms").
-		Where(query.And(query.Equal("workspace_id", workspaceID), query.Equal("message_id", messageID))).
+		Where(query.And(query.Equal("tenant_id", tenantID), query.Equal("message_id", messageID))).
 		Limit(1).
 		Build()
 	if err != nil {
@@ -95,19 +95,19 @@ func (s *Store) imMessageTraceRecord(ctx context.Context, workspaceID, messageID
 		return imMessageTraceRecord{}, err
 	}
 	record.Kind = message.Kind
-	if record.TagCount, err = s.imMessageTraceCount(ctx, messageTagsTable, workspaceID, messageID); err != nil {
+	if record.TagCount, err = s.imMessageTraceCount(ctx, messageTagsTable, tenantID, messageID); err != nil {
 		return imMessageTraceRecord{}, err
 	}
-	if record.AttachmentCount, err = s.imMessageTraceCount(ctx, attachmentsTable, workspaceID, messageID); err != nil {
+	if record.AttachmentCount, err = s.imMessageTraceCount(ctx, attachmentsTable, tenantID, messageID); err != nil {
 		return imMessageTraceRecord{}, err
 	}
 	return record, nil
 }
 
-func (s *Store) imMessageTraceCount(ctx context.Context, table, workspaceID, messageID string) (int64, error) {
+func (s *Store) imMessageTraceCount(ctx context.Context, table, tenantID, messageID string) (int64, error) {
 	statement, arguments, err := query.NewSelectBuilder(s.dialect, table).
 		Projections(query.Project(query.CountAll())).
-		Where(query.And(query.Equal("workspace_id", workspaceID), query.Equal("message_id", messageID))).
+		Where(query.And(query.Equal("tenant_id", tenantID), query.Equal("message_id", messageID))).
 		Build()
 	if err != nil {
 		return 0, err
@@ -144,7 +144,7 @@ func imTraceDetailSection(key, label string, value any) (monitoringcontract.Trac
 	return monitoringcontract.TraceDetailSection{
 		Key: key, Label: label, MediaType: monitoringcontract.TraceDetailMediaTypeJSON, Content: payload,
 		PayloadSHA256: hex.EncodeToString(digest[:]), OriginalBytes: originalBytes, Truncated: truncated,
-		RedactionLabels: []string{"workspace_identity", "subject_identity", "thread_identity", "message_identity", "idempotency_identity", "message_content", "content_contract", "tag_identity", "attachment_identity", "file_identity"},
+		RedactionLabels: []string{"tenant_identity", "subject_identity", "thread_identity", "message_identity", "idempotency_identity", "message_content", "content_contract", "tag_identity", "attachment_identity", "file_identity"},
 	}, nil
 }
 

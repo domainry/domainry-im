@@ -107,7 +107,7 @@ func (store *Store) Validate(ctx context.Context, actor model.Actor, attachment 
 	if err != nil {
 		return err
 	}
-	if value.WorkspaceID != actor.WorkspaceID || value.CreatedBy != actor.SubjectID || value.ID != attachment.FileID || value.Filename != attachment.Filename || value.ContentType != attachment.ContentType || value.SizeBytes != attachment.SizeBytes || !strings.EqualFold(value.SHA256, attachment.SHA256) {
+	if value.TenantID != actor.TenantID || value.CreatedBy != actor.SubjectID || value.ID != attachment.FileID || value.Filename != attachment.Filename || value.ContentType != attachment.ContentType || value.SizeBytes != attachment.SizeBytes || !strings.EqualFold(value.SHA256, attachment.SHA256) {
 		return errors.New("attachment metadata does not match Knowledge file")
 	}
 	return nil
@@ -120,7 +120,7 @@ func (store *Store) Bind(ctx context.Context, actor model.Actor, fileID, message
 }
 
 func (store *Store) authority(actor model.Actor) knowledgefiles.Authority {
-	return knowledgefiles.Authority{RuntimeID: store.runtimeID, WorkspaceID: actor.WorkspaceID, SubjectID: actor.SubjectID}
+	return knowledgefiles.Authority{RuntimeID: store.runtimeID, TenantID: actor.TenantID, SubjectID: actor.SubjectID}
 }
 
 type contextReader struct {

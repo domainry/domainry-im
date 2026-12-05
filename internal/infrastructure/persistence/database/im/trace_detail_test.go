@@ -26,7 +26,7 @@ func TestIMMessageTraceAndDetailUseCommittedIdentityWithoutPrivateContent(t *tes
 	spanID, _ := trace.SpanIDFromHex("00f067aa0ba902b7")
 	parent := trace.ContextWithSpanContext(t.Context(), trace.NewSpanContext(trace.SpanContextConfig{TraceID: traceID, SpanID: spanID, TraceFlags: trace.FlagsSampled}))
 
-	actor := model.Actor{WorkspaceID: "workspace-private-123", SubjectID: "subject-private-123", DisplayName: "Private Actor"}
+	actor := model.Actor{TenantID: "tenant-private-123", SubjectID: "subject-private-123", DisplayName: "Private Actor"}
 	createdAt := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	thread, err := store.CreateThread(parent, actor, model.Thread{ID: "thread-private-123", Kind: model.ThreadGroup, ClientThreadID: "client-thread-private-123", MemberIDs: []string{actor.SubjectID}, CreatedAt: createdAt, UpdatedAt: createdAt})
 	if err != nil {
@@ -68,7 +68,7 @@ func TestIMMessageTraceAndDetailUseCommittedIdentityWithoutPrivateContent(t *tes
 	if secondAttributes["domainry.execution_id"] != executionID || secondAttributes["domainry.outcome"] != "replayed" {
 		t.Fatalf("replay span did not bind committed identity: %v", secondAttributes)
 	}
-	for _, forbidden := range []string{actor.WorkspaceID, actor.SubjectID, actor.DisplayName, thread.ID, message.ClientMessageID, replayCandidate, message.ContentType, "private-payload-123", "private-tag-123", "attachment-private-123", "file-private-123"} {
+	for _, forbidden := range []string{actor.TenantID, actor.SubjectID, actor.DisplayName, thread.ID, message.ClientMessageID, replayCandidate, message.ContentType, "private-payload-123", "private-tag-123", "attachment-private-123", "file-private-123"} {
 		for _, attributes := range []map[string]string{firstAttributes, secondAttributes} {
 			for key, value := range attributes {
 				if strings.Contains(key, forbidden) || strings.Contains(value, forbidden) {
@@ -83,7 +83,7 @@ func TestIMMessageTraceAndDetailUseCommittedIdentityWithoutPrivateContent(t *tes
 		OwnerExecutionID: executionID, ContentReference: monitoringmodel.IMMessageContentReference(executionID),
 		SpanKind: monitoringmodel.IMMessageSpanKind, OperationKey: monitoringmodel.IMMessageAppendOperation,
 	}
-	principal := monitoringcontract.TraceDetailPrincipal{WorkspaceID: actor.WorkspaceID, SubjectID: "operator-private-123", RequestID: strings.Repeat("1", 32)}
+	principal := monitoringcontract.TraceDetailPrincipal{TenantID: actor.TenantID, SubjectID: "operator-private-123", RequestID: strings.Repeat("1", 32)}
 	detail, err := store.IMTraceDetail(t.Context(), request, principal)
 	if err != nil || detail.ValidateFor(request) != nil {
 		t.Fatalf("detail=%+v err=%v", detail, err)
@@ -95,7 +95,7 @@ func TestIMMessageTraceAndDetailUseCommittedIdentityWithoutPrivateContent(t *tes
 			t.Fatalf("authorized evidence %q missing: %s", required, text)
 		}
 	}
-	for _, forbidden := range []string{actor.WorkspaceID, actor.SubjectID, principal.SubjectID, thread.ID, message.ClientMessageID, message.ContentType, "private-payload-123", "private-tag-123", "attachment-private-123", "file-private-123"} {
+	for _, forbidden := range []string{actor.TenantID, actor.SubjectID, principal.SubjectID, thread.ID, message.ClientMessageID, message.ContentType, "private-payload-123", "private-tag-123", "attachment-private-123", "file-private-123"} {
 		if strings.Contains(text, forbidden) {
 			t.Fatalf("private value %q escaped into detail: %s", forbidden, text)
 		}
@@ -106,17 +106,17 @@ func TestIMMessageTraceAndDetailUseCommittedIdentityWithoutPrivateContent(t *tes
 		t.Fatalf("forged reference err=%v", err)
 	}
 	request.ContentReference = monitoringmodel.IMMessageContentReference(executionID)
-	principal.WorkspaceID = "another-workspace"
+	principal.TenantID = "another-tenant"
 	if _, err = store.IMTraceDetail(t.Context(), request, principal); monitoringcontract.TraceDetailErrorCodeOf(err) != monitoringcontract.TraceDetailErrorNotFound {
-		t.Fatalf("cross-workspace detail err=%v", err)
+		t.Fatalf("cross-tenant detail err=%v", err)
 	}
 }
 
 func TestIMMessageRollbackDoesNotExposeCandidateSelector(t *testing.T) {
 	store := openStore(t)
 	recorder := imMessageTraceRecorder(t)
-	member := model.Actor{WorkspaceID: "workspace-rollback", SubjectID: "member"}
-	outsider := model.Actor{WorkspaceID: member.WorkspaceID, SubjectID: "outsider-private"}
+	member := model.Actor{TenantID: "tenant-rollback", SubjectID: "member"}
+	outsider := model.Actor{TenantID: member.TenantID, SubjectID: "outsider-private"}
 	now := time.Now().UTC()
 	thread, err := store.CreateThread(t.Context(), member, model.Thread{ID: "thread-rollback", Kind: model.ThreadGroup, ClientThreadID: "thread-rollback", MemberIDs: []string{member.SubjectID}, CreatedAt: now, UpdatedAt: now})
 	if err != nil {
@@ -147,7 +147,7 @@ func TestIMMessageRollbackDoesNotExposeCandidateSelector(t *testing.T) {
 		ContractVersion: monitoringcontract.TraceDetailContractVersion, Owner: "im", OwnerExecutionID: candidate,
 		ContentReference: monitoringmodel.IMMessageContentReference(candidate), SpanKind: monitoringmodel.IMMessageSpanKind, OperationKey: monitoringmodel.IMMessageAppendOperation,
 	}
-	principal := monitoringcontract.TraceDetailPrincipal{WorkspaceID: member.WorkspaceID, SubjectID: "operator", RequestID: strings.Repeat("2", 32)}
+	principal := monitoringcontract.TraceDetailPrincipal{TenantID: member.TenantID, SubjectID: "operator", RequestID: strings.Repeat("2", 32)}
 	if _, err = store.IMTraceDetail(t.Context(), request, principal); monitoringcontract.TraceDetailErrorCodeOf(err) != monitoringcontract.TraceDetailErrorNotFound {
 		t.Fatalf("rollback detail err=%v", err)
 	}

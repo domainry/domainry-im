@@ -29,7 +29,7 @@ import (
 
 func TestHandlerRecordsMatchedRouteForOuterProcessTelemetry(t *testing.T) {
 	application := openApplication(t)
-	handler, err := New(application, &actorResolverStub{actor: model.Actor{WorkspaceID: "workspace-a", SubjectID: "user-a"}}, time.Second, 5*time.Second)
+	handler, err := New(application, &actorResolverStub{actor: model.Actor{TenantID: "tenant-a", SubjectID: "user-a"}}, time.Second, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestHandlerRecordsMatchedRouteForOuterProcessTelemetry(t *testing.T) {
 
 func TestRoutesUseExactActionsAndSupportDurableSSECursor(t *testing.T) {
 	application := openApplication(t)
-	resolver := &actorResolverStub{actor: model.Actor{WorkspaceID: "workspace-a", SubjectID: "user-a", DisplayName: "User A"}}
+	resolver := &actorResolverStub{actor: model.Actor{TenantID: "tenant-a", SubjectID: "user-a", DisplayName: "User A"}}
 	handler, err := New(application, resolver, 250*time.Millisecond, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
@@ -89,8 +89,8 @@ func TestRoutesUseExactActionsAndSupportDurableSSECursor(t *testing.T) {
 }
 
 func TestTwoAccountsCanHaveACompleteConversation(t *testing.T) {
-	alice := model.Actor{WorkspaceID: "workspace-a", SubjectID: "alice", DisplayName: "Alice"}
-	bob := model.Actor{WorkspaceID: "workspace-a", SubjectID: "bob", DisplayName: "Bob"}
+	alice := model.Actor{TenantID: "tenant-a", SubjectID: "alice", DisplayName: "Alice"}
+	bob := model.Actor{TenantID: "tenant-a", SubjectID: "bob", DisplayName: "Bob"}
 	application := openApplicationWithDirectory(t, knownDirectory{"alice": true, "bob": true})
 	handler, err := New(application, contextActorResolver{}, 250*time.Millisecond, 5*time.Second)
 	if err != nil {
@@ -146,7 +146,7 @@ func TestTwoAccountsCanHaveACompleteConversation(t *testing.T) {
 }
 
 func TestThreadListReturnsEveryStableCursorPage(t *testing.T) {
-	actor := model.Actor{WorkspaceID: "workspace-a", SubjectID: "alice", DisplayName: "Alice"}
+	actor := model.Actor{TenantID: "tenant-a", SubjectID: "alice", DisplayName: "Alice"}
 	application := openApplicationWithDirectory(t, knownDirectory{"alice": true})
 	handler, err := New(application, contextActorResolver{}, 250*time.Millisecond, 5*time.Second)
 	if err != nil {
@@ -187,9 +187,9 @@ func TestThreadListReturnsEveryStableCursorPage(t *testing.T) {
 }
 
 func TestGenericExtensionsRemainOpaqueToIM(t *testing.T) {
-	alice := model.Actor{WorkspaceID: "workspace-a", SubjectID: "alice", DisplayName: "Alice"}
-	bob := model.Actor{WorkspaceID: "workspace-a", SubjectID: "bob", DisplayName: "Bob"}
-	auditor := model.Actor{WorkspaceID: "workspace-a", SubjectID: "auditor", DisplayName: "Auditor"}
+	alice := model.Actor{TenantID: "tenant-a", SubjectID: "alice", DisplayName: "Alice"}
+	bob := model.Actor{TenantID: "tenant-a", SubjectID: "bob", DisplayName: "Bob"}
+	auditor := model.Actor{TenantID: "tenant-a", SubjectID: "auditor", DisplayName: "Auditor"}
 	application := openApplicationWithDirectory(t, knownDirectory{"alice": true, "bob": true, "auditor": true})
 	handler, err := New(application, contextActorResolver{}, 250*time.Millisecond, 5*time.Second)
 	if err != nil {
@@ -297,7 +297,7 @@ func TestGenericExtensionsRemainOpaqueToIM(t *testing.T) {
 
 func TestUnknownJSONFieldIsRejected(t *testing.T) {
 	application := openApplication(t)
-	handler, err := New(application, &actorResolverStub{actor: model.Actor{WorkspaceID: "workspace-a", SubjectID: "user-a"}}, time.Second, 5*time.Second)
+	handler, err := New(application, &actorResolverStub{actor: model.Actor{TenantID: "tenant-a", SubjectID: "user-a"}}, time.Second, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

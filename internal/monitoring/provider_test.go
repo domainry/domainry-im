@@ -116,7 +116,7 @@ func TestProviderRoutesOwnerTraceDetailThroughDatabaseSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal := monitoringcontract.TraceDetailPrincipal{WorkspaceID: "workspace-a", SubjectID: "operator-a", RequestID: strings.Repeat("1", 32)}
+	principal := monitoringcontract.TraceDetailPrincipal{TenantID: "tenant-a", SubjectID: "operator-a", RequestID: strings.Repeat("1", 32)}
 	resolved, err := provider.ResolveTraceDetail(t.Context(), request, principal)
 	if err != nil || resolved.Title != detail.Title {
 		t.Fatalf("resolved=%+v err=%v", resolved, err)

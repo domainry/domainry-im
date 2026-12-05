@@ -28,7 +28,7 @@ type Config struct {
 	SSEHeartbeat                time.Duration
 	IdentityEndpoint            string
 	IdentityIssuer              string
-	IdentityWorkspaceID         string
+	IdentityTenantID            string
 	IdentityApplicationKey      string
 	IdentityServiceAccessToken  string
 	KnowledgeEndpoint           string
@@ -90,15 +90,15 @@ func FromEnvironment() (Config, error) {
 		SSEHeartbeat:                heartbeat,
 		IdentityEndpoint:            strings.TrimSpace(os.Getenv("DOMAINRY_IM_IDENTITY_ENDPOINT")),
 		IdentityIssuer:              strings.TrimSpace(os.Getenv("DOMAINRY_IM_IDENTITY_ISSUER")),
-		IdentityWorkspaceID:         strings.TrimSpace(os.Getenv("DOMAINRY_IM_WORKSPACE_ID")),
+		IdentityTenantID:            strings.TrimSpace(os.Getenv("DOMAINRY_IM_TENANT_ID")),
 		IdentityApplicationKey:      applicationKey,
 		IdentityServiceAccessToken:  strings.TrimSpace(os.Getenv("DOMAINRY_IM_IDENTITY_SERVICE_TOKEN")),
 		KnowledgeEndpoint:           strings.TrimSpace(os.Getenv("DOMAINRY_IM_KNOWLEDGE_ENDPOINT")),
 		KnowledgeRuntimeID:          defaultValue("DOMAINRY_IM_KNOWLEDGE_RUNTIME_ID", applicationKey),
 		KnowledgeServiceAccessToken: strings.TrimSpace(os.Getenv("DOMAINRY_IM_KNOWLEDGE_SERVICE_TOKEN")),
 	}
-	if settings.IdentityEndpoint == "" || settings.IdentityIssuer == "" || settings.IdentityWorkspaceID == "" {
-		return Config{}, errors.New("Domainry Identity endpoint, issuer, and workspace ID are required")
+	if settings.IdentityEndpoint == "" || settings.IdentityIssuer == "" || settings.IdentityTenantID == "" {
+		return Config{}, errors.New("Domainry Identity endpoint, issuer, and tenant ID are required")
 	}
 	if settings.RuntimeID == "" || settings.ServiceVersion == "" || settings.OperationsAccessToken == "" {
 		return Config{}, errors.New("Domainry IM Runtime ID, service version, and operations access token are required")

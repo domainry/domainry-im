@@ -22,18 +22,18 @@ type serviceActorContextKey struct{}
 // service actor. It never turns that machine credential into an end-user
 // Principal or an ordinary chat membership.
 type ApplicationServiceAuthenticator struct {
-	verifier    identity.ApplicationServiceTokenVerifier
-	workspaceID identity.WorkspaceID
-	audience    identity.ApplicationKey
+	verifier identity.ApplicationServiceTokenVerifier
+	tenantID identity.TenantID
+	audience identity.ApplicationKey
 }
 
-func NewApplicationServiceAuthenticator(binding identity.Binding, workspaceID, audience string) (*ApplicationServiceAuthenticator, error) {
+func NewApplicationServiceAuthenticator(binding identity.Binding, tenantID, audience string) (*ApplicationServiceAuthenticator, error) {
 	capability, ok := binding.(identity.ApplicationServiceVerificationBinding)
-	workspace, application := identity.WorkspaceID(strings.TrimSpace(workspaceID)), identity.ApplicationKey(strings.TrimSpace(audience))
-	if !ok || capability.ApplicationServiceVerifier() == nil || !workspace.Valid() || !application.Valid() {
-		return nil, errors.New("IM application-service verifier, Workspace and audience are required")
+	tenant, application := identity.TenantID(strings.TrimSpace(tenantID)), identity.ApplicationKey(strings.TrimSpace(audience))
+	if !ok || capability.ApplicationServiceVerifier() == nil || !tenant.Valid() || !application.Valid() {
+		return nil, errors.New("IM application-service verifier, Tenant and audience are required")
 	}
-	return &ApplicationServiceAuthenticator{verifier: capability.ApplicationServiceVerifier(), workspaceID: workspace, audience: application}, nil
+	return &ApplicationServiceAuthenticator{verifier: capability.ApplicationServiceVerifier(), tenantID: tenant, audience: application}, nil
 }
 
 func (a *ApplicationServiceAuthenticator) Authenticate(next http.Handler) http.Handler {
@@ -54,11 +54,11 @@ func (a *ApplicationServiceAuthenticator) Authenticate(next http.Handler) http.H
 			httpresponse.WriteError(w, r, httpresponse.Failure{Status: status, Code: "im.application_service_token_invalid", Cause: err})
 			return
 		}
-		if principal.Application.WorkspaceID != a.workspaceID || principal.Audience != a.audience || !principal.SubjectID.Valid() {
+		if principal.Application.TenantID != a.tenantID || principal.Audience != a.audience || !principal.SubjectID.Valid() {
 			httpresponse.WriteError(w, r, httpresponse.Failure{Status: http.StatusForbidden, Code: "im.application_service_scope_mismatch"})
 			return
 		}
-		actor := model.Actor{WorkspaceID: string(a.workspaceID), SubjectID: string(principal.SubjectID), DisplayName: string(principal.Application.ApplicationKey)}
+		actor := model.Actor{TenantID: string(a.tenantID), SubjectID: string(principal.SubjectID), DisplayName: string(principal.Application.ApplicationKey)}
 		ctx := context.WithValue(r.Context(), serviceActorContextKey{}, actor)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -67,15 +67,15 @@ func (a *ApplicationServiceAuthenticator) Authenticate(next http.Handler) http.H
 // Resolver is the only boundary that translates Domainry Identity into the IM
 // domain's actor. Business services never read authentication context.
 type Resolver struct {
-	workspaceID string
+	tenantID string
 }
 
-func NewResolver(workspaceID string) (*Resolver, error) {
-	workspaceID = strings.TrimSpace(workspaceID)
-	if !identity.WorkspaceID(workspaceID).Valid() {
+func NewResolver(tenantID string) (*Resolver, error) {
+	tenantID = strings.TrimSpace(tenantID)
+	if !identity.TenantID(tenantID).Valid() {
 		return nil, &model.Error{Class: "internal", Code: "im.identity_configuration_invalid"}
 	}
-	return &Resolver{workspaceID: workspaceID}, nil
+	return &Resolver{tenantID: tenantID}, nil
 }
 
 func (r *Resolver) Resolve(ctx context.Context, actionKey string) (model.Actor, error) {
@@ -90,9 +90,9 @@ func (r *Resolver) Resolve(ctx context.Context, actionKey string) (model.Actor, 
 		return model.Actor{}, &model.Error{Class: "unauthorized", Code: "auth.token_required"}
 	}
 	principal := requestIdentity.Principal
-	workspaceID, subjectID := strings.TrimSpace(principal.WorkspaceID), strings.TrimSpace(principal.UserID)
-	if workspaceID != r.workspaceID || !identity.SubjectID(subjectID).Valid() {
-		return model.Actor{}, &model.Error{Class: "forbidden", Code: "im.workspace_scope_mismatch"}
+	tenantID, subjectID := strings.TrimSpace(principal.TenantID), strings.TrimSpace(principal.UserID)
+	if tenantID != r.tenantID || !identity.SubjectID(subjectID).Valid() {
+		return model.Actor{}, &model.Error{Class: "forbidden", Code: "im.tenant_scope_mismatch"}
 	}
 	if principal.User.UserID != "" && strings.TrimSpace(principal.User.UserID) != subjectID {
 		return model.Actor{}, &model.Error{Class: "unavailable", Code: "im.identity_projection_mismatch"}
@@ -104,7 +104,7 @@ func (r *Resolver) Resolve(ctx context.Context, actionKey string) (model.Actor, 
 	if principal.AccessBundle == nil || !principal.HasPermission(actionKey) {
 		return model.Actor{}, &model.Error{Class: "forbidden", Code: "im.permission_denied"}
 	}
-	if bundleWorkspace := strings.TrimSpace(string(principal.AccessBundle.Subject.WorkspaceID)); bundleWorkspace != "" && bundleWorkspace != workspaceID {
+	if bundleTenant := strings.TrimSpace(string(principal.AccessBundle.Subject.TenantID)); bundleTenant != "" && bundleTenant != tenantID {
 		return model.Actor{}, &model.Error{Class: "forbidden", Code: "im.permission_denied"}
 	}
 	if bundleSubject := strings.TrimSpace(string(principal.AccessBundle.Subject.SubjectID)); bundleSubject != "" && bundleSubject != subjectID {
@@ -129,7 +129,7 @@ func (r *Resolver) Resolve(ctx context.Context, actionKey string) (model.Actor, 
 	if matchingPolicies != 1 || err != nil || !filter.Unrestricted || len(filter.Deny) != 0 {
 		return model.Actor{}, &model.Error{Class: "forbidden", Code: "im.permission_denied", Cause: err}
 	}
-	return model.Actor{WorkspaceID: workspaceID, SubjectID: subjectID, DisplayName: firstNonBlank(principal.User.Name, principal.User.NativeName, subjectID)}, nil
+	return model.Actor{TenantID: tenantID, SubjectID: subjectID, DisplayName: firstNonBlank(principal.User.Name, principal.User.NativeName, subjectID)}, nil
 }
 
 func firstNonBlank(values ...string) string {
